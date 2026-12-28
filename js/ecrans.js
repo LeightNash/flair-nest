@@ -262,6 +262,11 @@ const AIDE = [{ titre: 'Ta recherche', items: [
   ['e15', 'Mon dossier est refusé', { p: 17, a: ['Tu vois ce qui peut bloquer et ce que tu peux améliorer.'] }]
 ] }];
 FN.LISTES = { 2: RECHERCHE, 3: VISITES, 4: AIDE };
+// En bas de la page Aide : les repères de la ville et leurs sources, à citer.
+const REPERES = [
+  'Le premier texte à copier contient des repères chiffrés sur ta ville, quand elle est dans la liste.',
+  'Sources de ces repères. Loyers : estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin (2025). Zone tendue : ministère du Logement (décret du 22/12/2025). Loyers payés : observatoires locaux des loyers (2024 ou 2025). DPE : Ademe (données au 23/12/2026). Frais d’agence et préavis : Service Public (2026). Zone APL : ministère du Logement. Fibre : Arcep (3e trimestre 2026). Équipements 2025, trajets et logements 2023 : Insee. Délinquance enregistrée 2025 : SSMSI, ministère de l’Intérieur.'
+];
 FN.ouvertPar = (s) => s.open ?? (s.step === 2 ? ETAPES2 : s.step === 3 ? ETAPES3 : []).find((x) => !s.done.includes(x)) ?? 'aucun';
 
 const champLien = (s, a) => h('div', { class: 'pile8' }, h('label', { for: 'lien3' }, t('Colle ici le lien de ton tableau')), champ(s.link, (v) => a.maj({ link: v, copied: '' }), { id: 'lien3', type: 'url', placeholder: 'https://' }));
@@ -312,7 +317,8 @@ function listes(s, a) {
   return h('main', { key: s.step }, h('h1', { tabindex: -1 }, t({ 2: 'Ta recherche', 3: 'Tes visites', 4: 'Aide' }[s.step])), intro && h('p', { class: 'large intro' }, t(intro)),
     s.note && FN.ouvertPar(s) !== 'e9' && h('p', { role: 'status' }, t(s.note)),
     FN.LISTES[s.step].map((u) => h('section', {}, u.titre && h('h2', {}, t(u.titre)), h('div', { class: 'liste' }, u.items.map((x) => element(s, a, x))))),
-    s.step === 2 && bouton('contour', t('Passer aux visites'), () => a.aller(3)));
+    s.step === 2 && bouton('contour', t('Passer aux visites'), () => a.aller(3)),
+    s.step === 4 && REPERES.map((x) => h('p', { class: 'doux' }, t(x))));
 }
 
 FN.ecran = (s, a) => {

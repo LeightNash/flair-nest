@@ -5,7 +5,7 @@ const CLE = 'flair-nest-v1';
 FN.creerApp = (env) => {
   const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', link: '', ex: {}, done: [] });
   const passager = () => ({ city: null, zq: '', zo: false, siteWord: '', bodies: {}, copied: '', note: '', open: null });
-  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, vid: {}, communes: '' } };
+  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, vid: {}, communes: '', reperes: {} } };
   const lire = () => {
     try {
       const m = JSON.parse(env.lire(CLE));
@@ -18,9 +18,16 @@ FN.creerApp = (env) => {
   };
   const afficher = () => {
     const { s } = app;
-    if (s.step === 1 && s.edit === 1 && !s.communes) {
+    // La liste des communes sert à choisir la ville, puis à trouver le département de ses repères.
+    if ((s.step === 1 && s.edit === 1 || s.d.ville) && !s.communes) {
       s.communes = 'attente';
       env.chargerCommunes((ok) => a.maj({ communes: ok ? 'pret' : 'absent' }));
+    }
+    // Les repères du département se chargent dès que la ville est connue : choix, recherche reprise ou sauvegarde rouverte.
+    const dep = FN.depDe(s.d.ville);
+    if (dep && !(FN.REPERES && FN.REPERES[dep]) && !s.reperes[dep]) {
+      s.reperes[dep] = 'attente';
+      env.chargerReperes(dep, (ok) => a.maj({ reperes: { ...s.reperes, [dep]: ok ? 'pret' : 'absent' } }));
     }
     env.afficher(FN.ecran(s, a), s);
   };
@@ -113,6 +120,12 @@ const ADRESSES = ['', '#criteres', '#recherche', '#visites', '#aide'];
 const etapeDe = () => Math.max(0, ADRESSES.indexOf(location.hash));
 const $ = (id) => document.getElementById(id);
 const page = $('page');
+// Un fichier de données, ajouté quand on en a besoin (la page n'a pas le droit d'utiliser fetch).
+const charger = (src, fini) => {
+  const e = document.createElement('script');
+  e.src = src; e.onload = () => fini(true); e.onerror = () => fini(false);
+  document.head.appendChild(e);
+};
 const app = FN.creerApp({
   lire: (k) => localStorage.getItem(k),
   garder: (k, v) => localStorage.setItem(k, v),
@@ -134,11 +147,8 @@ const app = FN.creerApp({
   },
   viser(id, tout) { const e = $(id); if (e) { e.focus(); if (tout) e.select(); } },
   adresse(step) { try { history.pushState(null, '', ADRESSES[step] || location.pathname + location.search); } catch (e) {} },
-  chargerCommunes(fini) {
-    const e = document.createElement('script');
-    e.src = 'js/communes.js'; e.onload = () => fini(true); e.onerror = () => fini(false);
-    document.head.appendChild(e);
-  },
+  chargerCommunes: (fini) => charger('js/communes.js', fini),
+  chargerReperes: (dep, fini) => charger('js/reperes/' + dep + '.js', fini),
   copier(texte, ok, rate) {
     const ancien = () => {
       const z = document.createElement('textarea'), avant = document.activeElement;

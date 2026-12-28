@@ -9,6 +9,7 @@ Flair Nest t'aide à chercher un logement en location en France. Tu donnes tes c
 Ce qu'il sait faire au départ :
 - Te poser 11 questions sur la ville, le budget, la taille et tes refus
 - Préparer les textes à copier dans ton IA, avec tes réponses dedans
+- Ajouter au premier texte des repères chiffrés sur ta ville (loyers, encadrement, DPE, vie quotidienne)
 - Te guider pour créer le tableau, lancer la recherche et recevoir les nouvelles annonces
 - Préparer ton dossier, tes visites et la relecture du bail
 - Sauvegarder ta recherche dans un fichier et la rouvrir ailleurs
@@ -29,6 +30,19 @@ Interface en français ou en anglais. Les textes à copier sont en français, co
 - Communes : Insee, Code officiel géographique 2026, classées par population avec geo.api.gouv.fr
 - Police : Figtree, licence SIL Open Font (`polices/OFL.txt`)
 
+Repères des villes (`js/reperes`) :
+- Loyers : estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin (2025)
+- Zone tendue : ministère du Logement (décret du 22/12/2025)
+- Loyers payés : observatoires locaux des loyers (2024 ou 2025)
+- DPE : Ademe (données au 23/12/2026)
+- Frais d'agence et préavis : Service Public (2026)
+- Zone APL : ministère du Logement
+- Fibre : Arcep (3e trimestre 2026)
+- Équipements 2025, trajets et logements 2023 : Insee
+- Délinquance enregistrée 2025 : SSMSI, ministère de l'Intérieur
+
+La licence MIT couvre le code, pas ces données : elles restent sous Licence Ouverte.
+
 ---
 
 <a id="english"></a>
@@ -41,6 +55,7 @@ Flair Nest helps you look for a home to rent in France. You give your criteria, 
 What it does out of the box:
 - Ask you 11 questions about the city, budget, size and deal breakers
 - Prepare the texts to copy into your AI, with your answers in them
+- Add key figures about your city to the first text (rents, rent control, energy ratings, everyday surroundings)
 - Guide you to create the spreadsheet, run the search and get new listings
 - Prepare your application, your visits and the lease check
 - Save your search to a file and open it elsewhere
@@ -60,6 +75,19 @@ French or English interface. The texts to copy are in French, like the listings.
 - Areas: Insee (Iris 2015, completed with 2026) and Marseille's official division
 - Towns: Insee, Code officiel géographique 2026, sorted by population with geo.api.gouv.fr
 - Font: Figtree, SIL Open Font License (`polices/OFL.txt`)
+
+City figures (`js/reperes`):
+- Rents: ANIL estimates based on SeLoger Group and leboncoin data (2025)
+- High-demand areas: Ministry of Housing (decree of 22/12/2025)
+- Rents paid: local rent observatories (2024 or 2025)
+- Energy ratings: Ademe (data as of 23/12/2026)
+- Agency fees and notice periods: Service Public (2026)
+- Housing benefit zone: Ministry of Housing
+- Fibre: Arcep (3rd quarter 2026)
+- Amenities 2025, commuting and housing 2023: Insee
+- Recorded crime 2025: SSMSI, Ministry of the Interior
+
+The MIT license covers the code, not this data, which stays under the French Open Licence (Licence Ouverte).
 
 ## License
 

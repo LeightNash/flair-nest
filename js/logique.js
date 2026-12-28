@@ -71,7 +71,7 @@ function preparerCommunes() {
     // Le département n'est écrit que s'il faut distinguer deux communes du même nom.
     // Une grande ville de FN.VILLES garde son nom seul : c'est la plus peuplée, donc la première lue.
     const nom = nb.get(n) === 1 || connues.delete(n) ? n : n + ' (' + dep + ')';
-    return { nom, cle: cle(n), complet: cle(nom), dep: FN.DEPARTEMENTS[dep] };
+    return { nom, cle: cle(n), complet: cle(nom), dep: FN.DEPARTEMENTS[dep], code: dep, brut: n };
   });
   return communes;
 }
@@ -132,7 +132,10 @@ const prompt = (n) => FN.PROMPTS[n - 1];
 const veutLien = (n) => prompt(n).t.includes('#LIEN#');
 const cleExtra = (n) => prompt(n).k || n;
 // Un seul passage : ce que la personne a tapé n'est jamais pris pour un repère.
-const texteDe = (n, d, lien, ex) => prompt(n).t.replace(/#(LIEN|EXTRA|FICHE|SITES)#/g, (_, r) => ({
+const texteDe = (n, d, lien, ex) => prompt(n).t.replace(/#(LIEN|EXTRA|FICHE|SITES|REPERES|ONGLETREPERES|REGLEREPERES)#/g, (_, r) => ({
+  REPERES: () => FN.reperes(d).bloc,
+  ONGLETREPERES: () => FN.reperes(d).onglet,
+  REGLEREPERES: () => FN.reperes(d).regle,
   LIEN: () => lienValide(lien) ? lien.trim() : '[colle le lien de ton tableau]',
   EXTRA: () => (ex[cleExtra(n)] || '').trim() || '[à compléter]',
   FICHE: () => fiche(d),

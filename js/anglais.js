@@ -250,6 +250,8 @@ FN.EN = {
 "Reprendre la vidéo": "Resume the video",
 "Avancement de la vidéo": "Video progress",
 "Plein écran": "Full screen",
+"Le premier texte à copier contient des repères chiffrés sur ta ville, quand elle est dans la liste.": "The first text to copy includes key figures about your city, when it is in the list.",
+"Sources de ces repères. Loyers : estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin (2025). Zone tendue : ministère du Logement (décret du 22/12/2025). Loyers payés : observatoires locaux des loyers (2024 ou 2025). DPE : Ademe (données au 23/12/2026). Frais d’agence et préavis : Service Public (2026). Zone APL : ministère du Logement. Fibre : Arcep (3e trimestre 2026). Équipements 2025, trajets et logements 2023 : Insee. Délinquance enregistrée 2025 : SSMSI, ministère de l’Intérieur.": "Sources of these figures. Rents: ANIL estimates based on SeLoger Group and leboncoin data (2025). High-demand areas: Ministry of Housing (decree of 22/12/2025). Rents paid: local rent observatories (2024 or 2025). Energy ratings: Ademe (data as of 23/12/2026). Agency fees and notice periods: Service Public (2026). Housing benefit zone: Ministry of Housing. Fibre: Arcep (3rd quarter 2026). Amenities 2025, commuting and housing 2023: Insee. Recorded crime 2025: SSMSI, Ministry of the Interior.",
 "La vidéo ne s’est pas chargée. Vérifie ta connexion, puis relance-la.": "The video didn’t load. Check your connection, then play it again."
 };
 })(globalThis.FN = globalThis.FN || {});
