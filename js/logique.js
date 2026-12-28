@@ -44,7 +44,7 @@ const couper = (v) => { const x = String(v).replace(/m\s*2/i, 'm'), m = x.match(
 // Une fourchette (« 550-650 », « 30 à 40 ») donne plusieurs nombres : un seul est gardé, le plus grand pour un maximum,
 // le plus petit pour un minimum.
 // Une espace ne sépare des milliers que devant trois chiffres (1 200). Le type (T2, 3 pièces) n'est pas un montant.
-const nombres = (v) => (String(v).replace(/m\s*2(?!\d)/gi, 'm').replace(/\b[tf]\s?\d(?!\d)|\b\d\s*(?:pi[eè]ces?|chambres?)/gi, ' ')
+const nombres = (v) => (String(v).replace(/m\s*2(?!\d)/gi, 'm').replace(/\b[tf]\s?\d(?!\d)|\b\d\s*(?:pi[eè]ces?|chambres?|ch\b|p\b)/gi, ' ')
   .match(/\d{1,2}(?:\s\d{3}(?!\d))+(?:[.,]\d*)?|\d[\d.,'’]*/g) || []);
 const MINIMUMS = ['surface', 'photos'];
 // « 1 2 » est le début de « 1 200 » : rien à signaler pendant la frappe.

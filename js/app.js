@@ -80,7 +80,7 @@ FN.creerApp = (env) => {
     },
     valider() { const n = FN.incomplet(app.s.d); if (n) { ouvrirCritere({ edit: n }); env.question(n); } else a.aller(2); },
     // Depuis un texte à copier : ouvre la question sans réponse.
-    completer() { const n = Math.min(FN.incomplet(app.s.d), app.s.max); if (app.s.step !== 1) a.aller(1); ouvrirCritere({ edit: n }); env.question(n); },
+    completer() { const n = Math.min(FN.incomplet(app.s.d), app.s.max); if (app.s.step !== 1) { app.s.edit = n; a.aller(1); } ouvrirCritere({ edit: n }); env.question(n); },
     // Pendant la frappe, le champ garde ce qui est tapé. En sortant, il montre le nombre retenu.
     nombre: (k, v) => maj({ brut: { ...app.s.brut, [k]: v }, plage: { ...app.s.plage, [k]: FN.estFourchette(v) }, d: { ...app.s.d, [k]: FN.saisie(k, v) } }),
     finNombre(k) {
