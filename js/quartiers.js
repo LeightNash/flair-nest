@@ -1,4 +1,4 @@
-// Quartiers proposés par ville. Sources : Insee (Iris 2015, complété en 2026) et découpage officiel de Marseille.
+// Quartiers proposés par ville. Sources : Insee (Iris 2015, complété en 2026), découpage officiel de Marseille et Wikipédia (noms d’usage).
 (function (FN) {
 // Villes découpées en arrondissements : début du code postal, puis les quartiers de chaque arrondissement.
 FN.CODES = {"Marseille":"130","Paris":"750","Lyon":"690"};
@@ -954,6 +954,18 @@ FN.QUARTIERS = {
     ["Pierrefitte-sur-Seine","Maroc","Potier","Butte Pinson","Joncherolles Fauvettes"]
   ]
 };
+// Noms d’usage, absents de l’Insee, que les annonces emploient. Affichés en premier, un choix par nom. Source : Wikipédia, décembre 2026.
+FN.USAGES = {
+  "Toulouse": ["Capitole","Esquirol","Carmes","Saint-Étienne","Saint-Georges","Arnaud Bernard","Saint-Aubin","Les Chalets","Matabiau","Marengo","Bonnefoy","Compans-Caffarelli","Amidonniers","Saint-Cyprien","Patte d’Oie","Casselardit","Purpan","Saint-Martin-du-Touch","Croix de Pierre","Bagatelle","La Faourette","Papus","Tabar","Le Mirail","La Reynerie","Bellefontaine","Lafourguette","Les Pradettes","Lardenne","Minimes","Barrière de Paris","Sept Deniers","Ginestous","Trois Cocus","Croix-Daurade","Paleficat","Roseraie","Jolimont","Soupetard","Gramont","Côte Pavée","Guilheméry","Château de l’Hers","Pont des Demoiselles","L’Ormeau","Montaudran","La Terrasse","Malepère","Le Busca","Saint-Michel","Empalot","Saint-Agne","Rangueil","Sauzelong","Pech-David"],
+  "Lille": ["Wazemmes","Vauban","Esquermes","Moulins","Euralille","Saint-Maurice Pellevoisin","Fives","Bois-Blancs","Lille-Sud","Faubourg de Béthune","Hellemmes","Lomme"],
+  "Montpellier": ["Écusson","Antigone","Figuerolles","Les Arceaux","Hôpitaux-Facultés","Plan des 4 Seigneurs","La Paillade","Mosson","Les Hauts de Massane","Les Cévennes","La Martelle","Près d’Arènes","Richter","Parc Marianne","Consuls de Mer"],
+  "Rennes": ["Centre-ville","Thabor","Sainte-Thérèse","Le Blosne","Bréquigny","Maurepas","Patton","Jeanne d’Arc","Beaulieu","Baud-Chardonnet","Sud-Gare","Bourg-l’Évesque","Moulin du Comte","Saint-Martin","EuroRennes","La Binquenais","Sacrés-Cœurs"],
+  "Bordeaux": ["Saint-Michel","Mériadeck","Bassins à flot","Saint-Pierre","Triangle d’Or","Sainte-Croix","Saint-Genès","Belcier","Euratlantique","Ginko","Les Aubiers","La Benauge","Brazza"],
+  "Nice": ["Libération","Carré d’Or","Gambetta","Saint-Maurice","Nice Méridia"],
+  "Grenoble": ["Villeneuve","Hyper-centre","Presqu’île","Bouchayer-Viallet","Caserne de Bonne","Grands Boulevards"]
+};
+// Anciennes communes rattachées à une ville : nom, ville, quartier à cocher, code postal.
+FN.RATTACHEES = [["Lomme","Lille","u-lomme","59160"],["Hellemmes","Lille","u-hellemmes","59260"]];
 FN.SECTEURS_NANTES = ["Centre-ville","Bellevue, Chantenay, Sainte-Anne","Dervallières, Zola","Hauts-Pavés, Saint-Félix","Malakoff, Saint-Donatien","Île de Nantes","Breil, Barberie","Nantes Nord","Nantes Erdre","Doulon, Bottière","Nantes Sud"];
 FN.VILLES = ["Marseille","Paris","Lyon","Toulouse","Nice","Nantes","Montpellier","Strasbourg","Bordeaux","Lille","Rennes","Reims","Toulon","Saint-Étienne","Le Havre","Grenoble","Dijon","Angers","Villeurbanne","Saint-Denis (93)","Nîmes","Aix-en-Provence","Clermont-Ferrand","Le Mans","Brest","Tours","Amiens","Annecy","Limoges","Metz","Perpignan","Besançon","Boulogne-Billancourt","Orléans","Rouen","Montreuil","Argenteuil","Caen","Mulhouse","Nancy","Roubaix","Tourcoing","Avignon","La Rochelle","Bayonne"];
 })(globalThis.FN = globalThis.FN || {});

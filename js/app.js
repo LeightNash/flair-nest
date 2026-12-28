@@ -3,9 +3,9 @@
 (function (FN) {
 const CLE = 'flair-nest-v1';
 FN.creerApp = (env) => {
-  const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', link: '', ex: {}, done: [] });
-  const passager = () => ({ city: null, zq: '', zo: false, siteWord: '', bodies: {}, copied: '', note: '', open: null });
-  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, vid: {}, communes: '', reperes: {} } };
+  const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', link: '', base: '', copie: '', lienBase: '', ex: {}, done: [] });
+  const passager = () => ({ city: null, zq: '', zo: false, siteWord: '', bodies: {}, copied: '', note: '', open: null, effacer: false, brut: {}, plage: {} });
+  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, vid: {}, communes: '', postaux: '', reperes: {} } };
   const lire = () => {
     try {
       const m = JSON.parse(env.lire(CLE));
@@ -13,8 +13,8 @@ FN.creerApp = (env) => {
     } catch (e) {}
   };
   const garder = () => {
-    const { d, max, edit, word, persoWord, link, ex, done, lang, sombre } = app.s;
-    try { env.garder(CLE, JSON.stringify({ d, max, edit, word, persoWord, link, ex, done, lang, sombre })); } catch (e) {}
+    const { d, base, copie, lienBase, max, edit, word, persoWord, link, ex, done, lang, sombre } = app.s;
+    try { env.garder(CLE, JSON.stringify({ d, base, copie, lienBase, max, edit, word, persoWord, link, ex, done, lang, sombre })); } catch (e) {}
   };
   const afficher = () => {
     const { s } = app;
@@ -22,6 +22,11 @@ FN.creerApp = (env) => {
     if ((s.step === 1 && s.edit === 1 || s.d.ville) && !s.communes) {
       s.communes = 'attente';
       env.chargerCommunes((ok) => a.maj({ communes: ok ? 'pret' : 'absent' }));
+    }
+    // Les codes postaux ne se chargent que si la personne en tape un.
+    if (s.step === 1 && s.edit === 1 && s.city && FN.chercheCode(s.city) && !s.postaux) {
+      s.postaux = 'attente';
+      env.chargerPostaux((ok) => a.maj({ postaux: ok ? 'pret' : 'absent' }));
     }
     // Les repères du département se chargent dès que la ville est connue : choix, recherche reprise ou sauvegarde rouverte.
     const dep = FN.depDe(s.d.ville);
@@ -33,7 +38,7 @@ FN.creerApp = (env) => {
   };
   const maj = (o) => { Object.assign(app.s, o); garder(); afficher(); };
   const d = (o) => maj({ d: { ...app.s.d, ...o } });
-  const ouvrirCritere = (o) => { maj({ city: null, zq: '', note: '', ...o }); if (o.edit) env.montrer('critere-' + o.edit); };
+  const ouvrirCritere = (o) => { maj({ city: null, zq: '', note: '', brut: {}, plage: {}, ...o }); if (o.edit) env.montrer('critere-' + o.edit); };
   const reste = () => app.s.max < 12 ? app.s.max : 0;
   // Un nom tapé mais pas encore ajouté n'est pas perdu quand on quitte la question.
   const vider = () => { if (app.s.edit === 3) a.ajouterNom(true); if (app.s.edit === 12) a.ajouterFiltre(true); };
@@ -43,28 +48,45 @@ FN.creerApp = (env) => {
     maj, d,
     basculer: (k, x) => d({ [k]: app.s.d[k].includes(x) ? app.s.d[k].filter((y) => y !== x) : [...app.s.d[k], x] }),
     viser: (id, tout) => env.viser(id, tout),
-    aller(step) { if (step !== app.s.step) env.adresse(step); montrerEtape(step); },
+    aller(step) { if (step !== app.s.step) env.adresse(step, app.s.edit); montrerEtape(step); },
+    // Bouton Retour du navigateur, d'une question à la précédente.
+    revenir(n) { vider(); ouvrirCritere({ edit: Math.min(n, app.s.max) || reste(), zo: n === 2 }); },
     montrerEtape,
     langue: (lang) => maj({ lang, vid: {} }),
     theme: () => maj({ sombre: !app.s.sombre }),
+    // Effacer demande d'abord un accord, sur place. Le clavier part du bouton qui garde tout.
+    demanderZero() { maj({ effacer: true, note: '' }); env.viser('garder'); },
+    garderTout() { maj({ effacer: false }); env.viser('zero'); },
     zero: () => maj({ ...depart(), ...passager() }),
 
-    ville(v) {
+    // zone : l'arrondissement ou le quartier à cocher, quand il est connu.
+    ville(v, zone) {
       const { s } = app, meme = v === s.d.ville;
-      if (!meme) s.d = { ...s.d, ville: v, zones: [], libre: '', eviter: [] };
+      if (!meme) s.d = { ...s.d, ville: v, zones: zone ? [zone] : [], libre: '', eviter: [] };
+      else if (zone && !s.d.zones.includes(zone)) s.d = { ...s.d, zones: [...s.d.zones, zone] };
       ouvrirCritere(s.max === 1 || !meme ? { max: Math.max(s.max, 2), edit: 2, zo: true } : { edit: reste() });
+      env.question(app.s.edit);
     },
-    critere(n) { vider(); ouvrirCritere({ edit: n, zo: n === 2 }); },
-    replier() { const n = app.s.edit; vider(); ouvrirCritere({ edit: reste(), zo: reste() === 2 }); if (!reste()) env.montrer('critere-' + n); },
+    critere(n) { vider(); ouvrirCritere({ edit: n, zo: n === 2 }); env.question(n); },
+    replier() { const n = app.s.edit; vider(); ouvrirCritere({ edit: reste(), zo: reste() === 2 }); env.question(app.s.edit); if (!reste()) env.montrer('critere-' + n); },
     suite() {
       const { s } = app, n = s.edit;
       if (FN.manque(n, s.d)) return;
       vider();
       const max = n === s.max && s.max < 12 ? s.max + 1 : s.max;
       ouvrirCritere({ max, edit: max < 12 ? max : 0, zo: max === 2 });
+      env.question(app.s.edit);
       if (max === 12) env.montrer('critere-' + n);
     },
-    valider() { const n = [1, 5, 6].find((x) => FN.manque(x, app.s.d)); if (n) ouvrirCritere({ edit: n }); else a.aller(2); },
+    valider() { const n = FN.incomplet(app.s.d); if (n) { ouvrirCritere({ edit: n }); env.question(n); } else a.aller(2); },
+    // Depuis un texte à copier : ouvre la question sans réponse.
+    completer() { const n = Math.min(FN.incomplet(app.s.d), app.s.max); if (app.s.step !== 1) a.aller(1); ouvrirCritere({ edit: n }); env.question(n); },
+    // Pendant la frappe, le champ garde ce qui est tapé. En sortant, il montre le nombre retenu.
+    nombre: (k, v) => maj({ brut: { ...app.s.brut, [k]: v }, plage: { ...app.s.plage, [k]: FN.estFourchette(v) }, d: { ...app.s.d, [k]: FN.saisie(k, v) } }),
+    finNombre(k) {
+      const x = app.s.d[k];
+      maj({ brut: { ...app.s.brut, [k]: undefined }, d: { ...app.s.d, [k]: k === 'surface' ? x.replace(/[.,]$/, '') : FN.entier(x) } });
+    },
     ajouterNom(sansViser) {
       const w = app.s.word.trim(), l = app.s.d.eviter;
       maj({ word: '', d: { ...app.s.d, eviter: w && !l.includes(w) ? [...l, w] : l } });
@@ -93,7 +115,22 @@ FN.creerApp = (env) => {
       maj({ done: [...new Set([...app.s.done, id])], open: suivant || 'aucun', copied: '', siteWord: '' });
       env.montrer('titre-' + (suivant || id));
     },
-    copier: (id, texte) => env.copier(texte, () => maj({ copied: id }), () => maj({ bodies: { ...app.s.bodies, [id]: true } })),
+    // Un nouveau lien, c'est un nouveau tableau : il part des critères copiés pour l'IA, sinon de ceux du moment.
+    // Le même lien, vidé puis recollé, reste le même tableau.
+    lien(v) {
+      const { s } = app, x = FN.lienPropre(v), nouveau = x && x !== s.lienBase;
+      maj({ link: v, copied: '', ...(nouveau ? { lienBase: x, base: s.copie || FN.trace(s.d) } : {}) });
+    },
+    suivreTableau() { a.aller(4); a.element('e5'); env.viser('x-e5'); },
+    autreAnnonce() {
+      maj({ done: app.s.done.filter((x) => x === 'v1' || !FN.ETAPES3.includes(x)), ex: { ...app.s.ex, lien: '' }, open: 'v2', copied: '' });
+      env.viser('x-v2');
+    },
+    rechargerReperes() { const { s } = app; maj({ communes: s.communes === 'absent' ? '' : s.communes, reperes: {} }); },
+    copier(id, texte) {
+      const fiche = FN.trace(app.s.d), envoi = id === 'a1' ? { copie: fiche } : id === 'e5' ? { copie: fiche, base: fiche } : {};
+      env.copier(texte, () => maj({ copied: id, ...envoi }), () => maj({ bodies: { ...app.s.bodies, [id]: true } }));
+    },
     sauver: () => env.telecharger('flair-nest-sauvegarde.json', FN.sauvegarde(app.s)),
     ouvrir: () => env.choisirFichier((texte) => {
       const r = FN.lireSauvegarde(texte), { s } = app;
@@ -111,6 +148,13 @@ FN.creerApp = (env) => {
     rateVideo: () => maj({ vid: { rate: true } }),
     finVideo: () => { maj({ vid: {} }); env.video('fin'); }
   };
+  // Un autre onglet a enregistré des réponses : celui-ci les reprend au lieu de les écraser, mais garde sa question ouverte.
+  app.relire = () => {
+    const { edit } = app.s;
+    lire();
+    Object.assign(app.s, { edit: Math.min(edit, app.s.max) || reste(), brut: {}, plage: {} });
+    afficher();
+  };
   app.demarrer = (step) => { lire(); app.s.step = step || 0; afficher(); };
   return app;
 };
@@ -126,6 +170,14 @@ const charger = (src, fini) => {
   e.src = src; e.onload = () => fini(true); e.onerror = () => fini(false);
   document.head.appendChild(e);
 };
+// Un champ retiré pendant la mise à jour prévient qu'il a changé, ce qui relance un affichage : il attend son tour.
+let enCours = false, suivante = null;
+const poser = (vue) => {
+  if (enCours) { suivante = vue; return; }
+  enCours = true;
+  try { FN.poser(page, vue); } finally { enCours = false; }
+  if (suivante) { const v = suivante; suivante = null; poser(v); }
+};
 const app = FN.creerApp({
   lire: (k) => localStorage.getItem(k),
   garder: (k, v) => localStorage.setItem(k, v),
@@ -134,7 +186,7 @@ const app = FN.creerApp({
     document.documentElement.classList.toggle('clair', !s.sombre);
     document.title = FN.titrePage(s);
     const avait = page.contains(document.activeElement);
-    FN.poser(page, vue);
+    poser(vue);
     // Le bouton utilisé a disparu : le clavier repart du titre, pas du haut du navigateur.
     if (avait && !page.contains(document.activeElement)) page.querySelector('h1').focus({ preventScroll: true });
   },
@@ -146,8 +198,11 @@ const app = FN.creerApp({
     (e.querySelector('h2') || e.querySelector('button') || e).focus({ preventScroll: true });
   },
   viser(id, tout) { const e = $(id); if (e) { e.focus(); if (tout) e.select(); } },
-  adresse(step) { try { history.pushState(null, '', ADRESSES[step] || location.pathname + location.search); } catch (e) {} },
+  // La question ouverte est notée avec l'adresse, pour que Retour y revienne.
+  adresse(step, q) { try { history.pushState({ q }, '', ADRESSES[step] || location.pathname + location.search); } catch (e) {} },
+  question(q) { try { if (!history.state || history.state.q !== q) history.pushState({ q }, '', ADRESSES[1]); } catch (e) {} },
   chargerCommunes: (fini) => charger('js/communes.js', fini),
+  chargerPostaux: (fini) => charger('js/codes-postaux.js', fini),
   chargerReperes: (dep, fini) => charger('js/reperes/' + dep + '.js', fini),
   copier(texte, ok, rate) {
     const ancien = () => {
@@ -187,5 +242,11 @@ const app = FN.creerApp({
 });
 page.textContent = '';
 app.demarrer(etapeDe());
-addEventListener('popstate', () => app.a.montrerEtape(etapeDe()));
+try { history.replaceState({ q: app.s.edit }, ''); } catch (e) {}
+addEventListener('popstate', () => {
+  const step = etapeDe(), q = history.state && history.state.q;
+  if (step !== app.s.step || typeof q !== 'number') app.a.montrerEtape(step);
+  if (step === 1 && typeof q === 'number' && q !== app.s.edit) app.a.revenir(q);
+});
+addEventListener('storage', (e) => { if (e.key === CLE) app.relire(); });
 })(globalThis.FN = globalThis.FN || {});

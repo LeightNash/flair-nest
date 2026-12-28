@@ -26,8 +26,9 @@ Interface en français ou en anglais. Les textes à copier sont en français, co
 
 ## Sources
 
-- Quartiers : Insee (Iris 2015, complété avec 2026) et découpage officiel de Marseille
+- Quartiers : Insee (Iris 2015, complété avec 2026), découpage officiel de Marseille et Wikipédia pour les noms courants de sept villes
 - Communes : Insee, Code officiel géographique 2026, classées par population avec geo.api.gouv.fr
+- Codes postaux : geo.api.gouv.fr (décembre 2026)
 - Police : Figtree, licence SIL Open Font (`polices/OFL.txt`)
 
 Repères des villes (`js/reperes`) :
@@ -72,8 +73,9 @@ French or English interface. The texts to copy are in French, like the listings.
 
 ## Sources
 
-- Areas: Insee (Iris 2015, completed with 2026) and Marseille's official division
+- Areas: Insee (Iris 2015, completed with 2026), Marseille's official division and Wikipedia for common names in seven cities
 - Towns: Insee, Code officiel géographique 2026, sorted by population with geo.api.gouv.fr
+- Postcodes: geo.api.gouv.fr (December 2026)
 - Font: Figtree, SIL Open Font License (`polices/OFL.txt`)
 
 City figures (`js/reperes`):

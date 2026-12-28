@@ -1,6 +1,6 @@
 // Ce que chaque écran affiche. FN.ecran(s, a) : s = l'état, a = les actions. Aucun accès à la page ici.
 (function (FN) {
-const { h, SITES, PAYANTS, ENVIES, CHOIX, ETAPES2, ETAPES3, flat, estArr, zonesDe, zonesChoisies, mesSites } = FN;
+const { h, SITES, PAYANTS, ENVIES, CHOIX, ETAPES2, ETAPES3, flat, euro, estArr, zonesDe, zonesChoisies, mesSites } = FN;
 
 // ---- Traduction ----
 let en = false;
@@ -38,6 +38,8 @@ const renard = () => h('svg', { viewBox: '40 10 190 236', role: 'img', 'aria-lab
 const bouton = (cls, texte, onclick, p) => h('button', { type: 'button', class: cls, onclick, ...p }, texte);
 const champ = (valeur, saisir, p) => h('input', { type: 'text', class: 'champ', autocomplete: 'off', value: valeur, oninput: (e) => saisir(e.target.value), ...p });
 const entree = (faire) => (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); faire(); } };
+// Le second clic d'un double-clic ne compte pas : il sauterait une question.
+const simple = (faire) => (e) => { if (!e || !(e.detail > 1)) faire(); };
 // Un choix : [texte, choisi, action].
 const choix = (label, liste) => h('div', { class: 'choix', role: 'group', 'aria-label': label }, liste.map(([texte, on, faire]) => bouton('puce', texte, faire, { 'aria-pressed': on })));
 const ajout = (id, valeur, saisir, ajouter, p) => h('div', { class: 'ajout' }, champ(valeur, saisir, { id, onkeydown: entree(ajouter), ...p }), bouton('contour', t('Ajouter'), ajouter));
@@ -66,7 +68,7 @@ const FAQ = [
   ['Que fait l’outil exactement ?', ['Il visite les sites que tu choisis, comme Leboncoin, SeLoger, Bien’ici ou PAP, et ouvre chaque fiche. Il écarte ce qui ne correspond pas à tes critères, puis classe le reste dans un tableau : loyer, surface, quartier et points à vérifier.', 'Il peut recommencer chaque matin avec les nouvelles annonces.']],
   ['Qu’est-ce que je dois faire, moi ?', ['Répondre aux questions, puis copier un texte au bon endroit. Tout est expliqué étape par étape.', 'Ensuite, tu choisis les annonces, tu appelles et tu visites. L’outil ne contacte personne et ne paie rien à ta place.']],
   ['Comment la recherche peut-elle être autonome ?', ['C’est une IA qui la fait, sur ton propre compte. Nous recommandons d’utiliser Claude, selon nos tests.', 'Sans forfait payant, Jinka et les alertes gratuites des sites font une partie du travail.']],
-  ['Quelles sont les limites ?', ['Seulement la location, pour l’instant. Une annonce absente des sites visités ne sera pas trouvée, et certains sites peuvent bloquer l’accès.', 'Les noms de quartiers viennent de l’Insee (2015) et du découpage officiel de Marseille. Les quartiers récents peuvent manquer.', 'La liste des communes et les quartiers ajoutés depuis viennent de l’Insee (2026).', 'Tes réponses restent dans ton navigateur jusqu’à ce que tu copies le texte.']]
+  ['Quelles sont les limites ?', ['Seulement la location, pour l’instant. Une annonce absente des sites visités ne sera pas trouvée, et certains sites peuvent bloquer l’accès.', 'Les noms de quartiers viennent de l’Insee (2015) et du découpage officiel de Marseille. Les quartiers récents peuvent manquer.', 'La liste des communes et les quartiers ajoutés depuis viennent de l’Insee (2026).', 'Les noms de quartiers les plus courants, comme Wazemmes à Lille, ont été ajoutés pour sept villes d’après Wikipédia.', 'Tes réponses restent dans ton navigateur jusqu’à ce que tu copies le texte.']]
 ];
 function video(s, a) {
   const l = en ? 'en' : 'fr', v = s.vid, duree = v.duree || 0;
@@ -85,8 +87,11 @@ const accueil = (s, a) => h('main', { key: 0, class: 'accueil' },
   h('p', { class: 'large' }, t('Réponds à 11 questions. La recherche se fait ensuite de façon autonome, et tu reçois un tableau des meilleures annonces.')),
   h('div', { class: 'actions' },
     bouton('plein grand', t(s.d.ville ? 'Reprendre mes critères' : 'Choisir mes critères'), () => a.aller(1)),
-    s.d.ville && bouton('lien', t('Recommencer à zéro'), a.zero),
+    s.d.ville && bouton('lien', t('Recommencer à zéro'), a.demanderZero, { id: 'zero', 'aria-expanded': !!s.effacer }),
     bouton('lien', t('Ouvrir une sauvegarde'), a.ouvrir)),
+  s.d.ville && s.effacer && h('div', { class: 'pile14', role: 'group', 'aria-labelledby': 'effacer' },
+    h('p', { id: 'effacer' }, t('Tes critères, le lien de ton tableau et ton avancement seront effacés.')),
+    h('div', { class: 'actions' }, bouton('contour', t('Tout effacer'), a.zero), bouton('contour', t('Garder ma recherche'), a.garderTout, { id: 'garder' }))),
   s.note && h('p', { role: 'status' }, t(s.note)),
   video(s, a),
   s.vid.rate && h('p', { role: 'status' }, t('La vidéo ne s’est pas chargée. Vérifie ta connexion, puis relance-la.')),
@@ -122,13 +127,13 @@ function resume(n, d) {
   const envie = (v) => ls(ENVIES.filter((x) => d.envies[x] === v));
   switch (n) {
     case 1: return d.ville;
-    case 2: return zonesDe(d.ville) ? nomsZones(zonesChoisies(d)) || t('Toute la ville') : d.libre || t('Toute la ville');
+    case 2: return zonesDe(d.ville) ? [nomsZones(zonesChoisies(d)), d.libre.trim()].filter(Boolean).join(', ') || t('Toute la ville') : d.libre || t('Toute la ville');
     case 3: return d.eviter.join(', ') || t('Rien');
     case 4: return t(d.pers) + (en ? (d.pers === '1' ? ' person' : ' people') : d.pers === '1' ? ' personne' : ' personnes') + (d.animal === 'Oui' ? (en ? ', with a pet' : ' et un animal') : '') + (d.date ? (en ? ', by ' : ', avant le ') + d.date : '');
     case 5: return argent(d.loyer) + (en ? ' per month' : ' par mois') + (d.entree ? ', ' + argent(d.entree) + (en ? ' upfront' : ' à l’entrée') : '');
     case 6: return d.types.map(t).join(ou) + ', ' + d.surface.replace(/[.,]$/, '') + ' m² minimum';
     case 7: return [d.meuble === 'Peu importe' ? '' : t(d.meuble), d.cuisine === 'Peu importe' ? '' : en ? bas(d.cuisine) + ' kitchen' : 'cuisine ' + bas(d.cuisine)].filter(Boolean).join(', ') || t('Peu importe');
-    case 8: return [d.rdc === 'Non' && (en ? 'no ground floor' : 'pas de rez-de-chaussée'), d.asc !== 'Peu importe' && (en ? 'lift needed above floor ' + d.asc : 'ascenseur au-dessus du ' + FN.ordinal(d.asc)), d.dpe.length && (en ? 'no energy rating ' : 'pas de DPE ') + d.dpe.join(ou)].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || t('Peu importe');
+    case 8: return [d.rdc === 'Non' && (en ? 'no ground floor' : 'pas de rez-de-chaussée'), d.asc === '0' ? (en ? 'lift needed from floor 1' : 'ascenseur dès le 1er étage') : d.asc !== 'Peu importe' && (en ? 'lift needed above floor ' + d.asc : 'ascenseur au-dessus du ' + FN.ordinal(d.asc)), d.dpe.length && (en ? 'no energy rating ' : 'pas de DPE ') + d.dpe.join(ou)].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || t('Peu importe');
     case 9: return ls(d.refus) || t('Rien');
     case 10: return [envie('Souhait'), envie('Bonus') && envie('Bonus') + si].filter(Boolean).join(', ') || t('Pas de préférence');
     case 11: return en ? 'Under ' + FN.jours(d) + ' days old, at least ' + FN.photos(d) + ' photos' : 'Moins de ' + FN.jours(d) + ' jours, ' + FN.photos(d) + ' photos au moins';
@@ -136,20 +141,28 @@ function resume(n, d) {
   }
 }
 // Ce qui manque pour valider un critère, ou une chaîne vide.
-FN.manque = (n, d) => n === 1 && !d.ville ? 'Choisis une ville' : n === 5 && !d.loyer ? 'Indique un loyer' : n === 6 && !(d.types.length && d.surface) ? 'Choisis un type et une surface' : '';
+FN.manque = (n, d) => n === 1 && !d.ville ? 'Choisis une ville' : n === 5 && !d.loyer ? 'Indique un loyer' : n === 6 && !(d.types.length && d.surface) ? 'Choisis un type et une surface' : n === 11 && d.jours && !Number(d.jours) ? 'Indique au moins 1 jour' : '';
 
+// Une liste qui n'a pas pu se charger est redemandée à la frappe suivante.
+const reessai = (s) => ({ communes: s.communes === 'absent' ? '' : s.communes, postaux: s.postaux === 'absent' ? '' : s.postaux });
 function qVille(s, a) {
   const d = s.d, texte = s.city ?? d.ville, repos = !texte.trim() || texte === d.ville;
   const noms = repos ? ['Marseille', 'Paris', 'Lyon'].map((nom) => ({ nom })) : FN.chercherVilles(texte);
-  const lignes = noms.map(({ nom, dep }) => {
+  const attend = !repos && (s.communes === 'attente' || (FN.chercheCode(texte) && s.postaux === 'attente'));
+  const lignes = noms.map(({ nom, ville, dep, zone, note }) => {
     const z = zonesDe(nom);
+    if (note) return [nom, t(note), ville || nom, zone];
     return [nom, z ? t(estArr(nom) ? z.length + ' arrondissements' : z.flatMap((x) => x.noms).length + ' quartiers') : dep, nom];
   });
-  if (!repos && !noms.length && s.communes !== 'attente') lignes.push([texte.trim(), t('Utiliser cette ville'), texte.trim()]);
+  // Un nom qui n'est pas dans la liste reste toujours utilisable. Un nombre n'est pas une ville.
+  if (!repos && !noms.some((x) => x.exact) && !attend && !/^[\d\s]*$/.test(texte)) lignes.push([texte.trim(), t('Utiliser cette ville'), texte.trim()]);
   return h('div', { class: 'pile14' },
-    champ(texte, (v) => a.maj({ city: v }), { id: 'ville3', 'aria-label': t('Ta ville'), placeholder: t('Commence à taper, par exemple Mars'), onkeydown: entree(() => { if (!repos && lignes[0]) a.ville(lignes[0][2]); }) }),
+    champ(texte, (v) => a.maj({ city: v, ...reessai(s) }), { id: 'ville3', 'aria-label': t('Ta ville'), placeholder: t('Commence à taper, par exemple Mars'), onkeydown: entree(() => { if (!repos && lignes[0]) a.ville(lignes[0][2], lignes[0][3]); }) }),
+    attend && !lignes.length && h('p', { class: 'doux', role: 'status' }, t('La liste des villes se charge.')),
+    !repos && !attend && !lignes.length && h('p', { class: 'doux', role: 'status' }, t(s.postaux === 'absent' || s.communes === 'absent' ? 'La liste des codes postaux ne s’est pas chargée. Tape le nom de la ville.' : 'Aucune ville avec ce code postal.')),
+    noms[0] && noms[0].proche && h('p', { class: 'doux' }, t('Tu voulais dire')),
     h('div', { class: 'villes' },
-      lignes.map(([nom, note, v]) => bouton('survol', [h('span', {}, nom), h('span', { class: 'doux' }, note)], () => a.ville(v), { 'aria-pressed': v === d.ville })),
+      lignes.map(([nom, note, v, zone]) => bouton('survol', [h('span', {}, nom), h('span', { class: 'doux' }, note)], () => a.ville(v, zone), { 'aria-pressed': v === d.ville && (!zone || d.zones.includes(zone)) })),
       repos && bouton('survol doux', '...', () => a.viser('ville3', true), { 'aria-label': t('… et toutes les autres villes, tape la tienne') })));
 }
 const deroulant = (s, a, titre, contenu) => h('div', { class: 'cadre' },
@@ -160,43 +173,53 @@ const deroulant = (s, a, titre, contenu) => h('div', { class: 'cadre' },
     h('div', { class: 'defile', tabindex: -1 }, contenu)));
 
 function qQuartiers(s, a) {
-  const d = s.d, Z = zonesDe(d.ville), zq = flat(s.zq.trim());
+  const d = s.d, Z = zonesDe(d.ville), zq = FN.cle(s.zq);
   if (!Z) return h('div', { class: 'pile14' }, h('label', { for: 'libre3' }, t('Tes quartiers, séparés par une virgule')), champ(d.libre, (v) => a.d({ libre: v }), { id: 'libre3', placeholder: t('Laisse vide pour toute la ville') }));
-  const choisies = zonesChoisies(d);
-  return deroulant(s, a, choisies.length ? nomsZones(choisies) + (estArr(d.ville) && !en ? ' arr.' : '') : t('Toute la ville'), [
-    ...(zq ? [] : [case_(!choisies.length, () => a.d({ zones: [] }), t('Toute la ville'), '')]),
-    ...Z.filter((z) => !zq || flat(z.t + ' ' + z.noms.join(' ')).includes(zq)).map((z) => case_(d.zones.includes(z.id), () => a.basculer('zones', z.id), t(z.t), z.code ? z.code + ' : ' + z.noms.join(', ') : z.reste))
-  ]);
+  const choisies = zonesChoisies(d), libre = d.libre.trim();
+  return h('div', { class: 'pile22' }, deroulant(s, a, choisies.length ? nomsZones(choisies) + (estArr(d.ville) && !en ? ' arr.' : '') : t(!libre ? 'Toute la ville' : estArr(d.ville) ? 'Arrondissements' : 'Quartiers'), [
+    ...(zq ? [] : [case_(!choisies.length && !libre, () => a.d({ zones: [], libre: '' }), t('Toute la ville'), '')]),
+    ...Z.filter((z) => !zq || FN.cle(z.t + ' ' + z.noms.join(' ')).includes(zq)).map((z) => case_(d.zones.includes(z.id), () => a.basculer('zones', z.id), t(z.t), z.code ? z.code + ' : ' + z.noms.join(', ') : z.reste))
+  ]),
+    h('div', { class: 'pile8' }, h('label', { for: 'libre3' }, t('Un quartier absent de la liste')), champ(d.libre, (v) => a.d({ libre: v }), { id: 'libre3' })));
 }
 function qEviter(s, a) {
-  const d = s.d, Z = zonesDe(d.ville), zq = flat(s.zq.trim()), connus = Z ? Z.flatMap((z) => z.noms) : [];
+  const d = s.d, Z = zonesDe(d.ville), zq = FN.cle(s.zq), connus = Z ? Z.flatMap((z) => z.noms) : [];
   const choisies = zonesChoisies(d), source = choisies.length ? choisies : Z || [];
   const groupes = (source[0] && source[0].plat ? [{ t: '', noms: source.flatMap((z) => z.noms) }] : source)
-    .map((z) => ({ t: z.t, noms: z.noms.filter((x) => !zq || flat(x).includes(zq)) })).filter((z) => z.noms.length);
+    .map((z) => ({ t: z.t, noms: z.noms.filter((x) => !zq || FN.cle(x).includes(zq)) })).filter((z) => z.noms.length);
   return h('div', { class: 'pile22' },
     Z && deroulant(s, a, d.eviter.filter((x) => connus.includes(x)).join(', ') || t('Quartiers à éviter'),
       groupes.map((g) => h('div', { class: 'groupe' }, g.t && h('strong', {}, t(g.t)), choix(g.t ? t(g.t) : t('Quartiers à éviter'), g.noms.map((x) => [x, d.eviter.includes(x), () => a.basculer('eviter', x)]))))),
     h('div', { class: 'pile8' }, h('label', { for: 'mot3' }, t('Ou ajoute un nom : une rue, une cité, une place')), ajout('mot3', s.word, (v) => a.maj({ word: v }), a.ajouterNom, { placeholder: 'Rue de Rome' })),
     h('div', { class: 'choix' }, d.eviter.filter((x) => !connus.includes(x)).map((x) => bouton('etiquette', [h('span', {}, x), croix()], () => { a.basculer('eviter', x); a.viser('mot3'); }, { 'aria-label': retirer(x) }))),
     h('div', { class: 'pile10' }, h('span', { class: 'gras' }, t('Que faire des annonces situées là ?')), choix(t('Que faire des annonces situées là ?'), CHOIX.mode.map(([v, x]) => [t(x), d.mode === v, () => a.d({ mode: v })])),
-      h('p', { class: 'doux' }, t(d.mode === 'ecarter' ? 'Tu pourras les retrouver dans les annonces écartées.' : 'L’avertissement sera noté dans la colonne À vérifier.'))));
+      h('p', { class: 'doux' }, t(d.mode === 'ecarter' ? 'Tu pourras les retrouver dans les annonces écartées.' : 'L’avertissement sera noté dans la colonne À vérifier.'))),
+    avertir(3, d));
+}
+const avertir = (n, d) => FN.alertes(n, d).map((x) => h('p', { class: 'alerte', role: 'status' }, t(x)));
+// Le dépôt de garantie est limité à un mois de loyer sans les charges en vide, deux en meublé.
+function depot(d) {
+  if (!d.loyer) return null;
+  const m = Number(FN.entier(d.loyer)), prix = (v) => en ? '€' + FN.grouper(v, ',') : euro(v);
+  return h('p', { class: 'doux' }, en ? 'The deposit is limited to one month’s rent without charges if unfurnished, two if furnished. With ' + prix(m) + ' including charges, it stays under ' + prix(m) + ' or ' + prix(2 * m) + '. Agency fees come on top.' : 'Le dépôt est limité à un mois de loyer hors charges en vide, deux en meublé. Avec ' + prix(m) + ' charges comprises, il reste donc sous ' + prix(m) + ' ou ' + prix(2 * m) + '. Les frais d’agence s’ajoutent.');
 }
 function qSimple(s, a) {
   const d = s.d;
-  const texte = (k, label, p, unite) => h('div', { class: 'pile10' }, h('label', { for: 'r-' + k }, t(label)), h('div', { class: 'mesure' }, champ(d[k], (v) => a.d({ [k]: FN.NOMBRES.includes(k) ? FN.saisie(k, v) : v }), { id: 'r-' + k, class: 'champ ' + (unite ? 'court' : 'moyen'), inputmode: unite ? 'numeric' : 'text', ...p }), unite && h('span', {}, t(unite))));
+  const texte = (k, label, p, unite) => h('div', { class: 'pile10' }, h('label', { for: 'r-' + k }, t(label)), h('div', { class: 'mesure' }, champ(s.brut[k] ?? d[k], (v) => FN.NOMBRES.includes(k) ? a.nombre(k, v) : a.d({ [k]: v }), { id: 'r-' + k, class: 'champ ' + (unite ? 'court' : 'moyen'), inputmode: unite ? 'numeric' : 'text', ...(FN.NOMBRES.includes(k) && { onchange: () => a.finNombre(k) }), ...p }), unite && h('span', {}, t(unite))),
+    s.plage[k] && h('p', { class: 'doux', role: 'status' }, t(k === 'surface' || k === 'photos' ? 'D’une fourchette, seul le plus petit nombre est gardé.' : 'D’une fourchette, seul le plus grand nombre est gardé.')));
   const groupe = (label, liste) => h('div', { class: 'pile10' }, label && h('span', { class: 'gras' }, t(label)), choix(t(label || 'Réponses'), liste));
   const un = (k, label) => groupe(label, CHOIX[k].map((x) => { const [v, nom] = Array.isArray(x) ? x : [x, x]; return [t(nom), d[k] === v, () => a.d({ [k]: v })]; }));
   const plusieurs = (k, label) => groupe(label, CHOIX[k].map((x) => [t(x), d[k].includes(x), () => a.d({ [k]: CHOIX[k].filter((y) => (y === x) !== d[k].includes(y)) })]));
   return h('div', { class: 'pile26 marge' }, {
     4: () => [un('pers', 'Vous serez'), un('animal', 'Un animal ?'), texte('date', 'Entrée au plus tard le (facultatif)', { placeholder: t('JJ/MM/AAAA') })],
-    5: () => [texte('loyer', 'Loyer maximum, charges comprises', {}, '€ par mois'), texte('entree', 'Dépôt de garantie et frais d’agence, au maximum (facultatif)', { placeholder: t('Libre') }, '€')],
+    5: () => [texte('loyer', 'Loyer maximum, charges comprises', {}, '€ par mois'), texte('entree', 'Dépôt de garantie et frais d’agence, au maximum (facultatif)', { placeholder: t('Libre') }, '€'), depot(d)],
     6: () => [plusieurs('types', 'Type'), texte('surface', 'Surface minimum', {}, 'm²')],
     7: () => [un('meuble', 'Le logement'), un('cuisine', 'La cuisine')],
     8: () => [un('rdc', 'Un rez-de-chaussée, ça te va ?'), un('asc', 'Sans ascenseur, tu montes jusqu’au'), plusieurs('dpe', 'Étiquettes énergie (DPE) à écarter')],
     9: () => [plusieurs('refus', '')],
     10: () => ENVIES.map((x) => h('div', { class: 'rangee' }, h('span', { class: 'gras' }, t(x)), choix(t(x), CHOIX.envie.map(([v, nom]) => [t(nom), (d.envies[x] || 'Non') === v, () => a.d({ envies: { ...d.envies, [x]: v } })])))),
     11: () => [texte('jours', 'Mise à jour il y a moins de', {}, 'jours'), texte('photos', 'Avec au moins', {}, 'photos')]
-  }[s.edit]());
+  }[s.edit](), avertir(s.edit, d));
 }
 const EXEMPLES = ['Fibre', 'Vue mer', 'Dernier étage', 'Baignoire', 'Climatisation', 'Double vitrage'];
 function qPerso(s, a) {
@@ -208,6 +231,8 @@ function qPerso(s, a) {
       h('div', { class: 'choix' }, choix(x.t, CHOIX.perso.map((v) => [t(v), x.v === v, () => a.d({ perso: d.perso.map((y) => y === x ? { ...y, v } : y) })])),
         bouton('retirer', croix(), () => { a.d({ perso: d.perso.filter((y) => y !== x) }); a.viser('perso3'); }, { 'aria-label': retirer(x.t) })))));
 }
+// Le tableau existe déjà et les critères ont bougé depuis : l'IA ne le sait pas.
+const tableauAncien = (s, a) => FN.aChange(s) && h('div', { class: 'pile8' }, h('p', { role: 'status' }, t('Tes critères ont changé, mais pas ceux de ton tableau.')), bouton('contour', t('Mettre à jour mon tableau'), a.suivreTableau));
 function criteres(s, a) {
   const d = s.d, { max, edit } = s, Z = zonesDe(d.ville);
   const manque = FN.manque(edit, d), pose = edit === max;
@@ -223,9 +248,10 @@ function criteres(s, a) {
     return h('div', { class: 'element', id: 'critere-' + n }, h('section', { class: 'question' },
       h('div', { class: 'pile8' }, h('h2', { tabindex: -1 }, n < max || max === 12 ? h('button', { type: 'button', class: 'survol', onclick: a.replier, 'aria-expanded': true }, h('span', {}, q), fleche(true)) : h('span', {}, q)), aide && h('p', {}, t(aide))),
       n === 1 ? qVille(s, a) : n === 2 ? qQuartiers(s, a) : n === 3 ? qEviter(s, a) : n === 12 ? qPerso(s, a) : qSimple(s, a),
-      bouton('plein', t(suite), a.suite, { disabled: !!manque })));
+      bouton('plein', t(suite), simple(a.suite), { disabled: !!manque })));
   });
   return h('main', { key: 1 }, h('h1', { tabindex: -1 }, t('Tes critères')), s.note && h('p', { role: 'status' }, t(s.note)), h('div', { class: 'liste' }, lignes),
+    max === 12 && !edit && tableauAncien(s, a),
     max === 12 && !edit && bouton('plein grand', t('Préparer ma recherche'), a.valider));
 }
 
@@ -269,7 +295,8 @@ const REPERES = [
 ];
 FN.ouvertPar = (s) => s.open ?? (s.step === 2 ? ETAPES2 : s.step === 3 ? ETAPES3 : []).find((x) => !s.done.includes(x)) ?? 'aucun';
 
-const champLien = (s, a) => h('div', { class: 'pile8' }, h('label', { for: 'lien3' }, t('Colle ici le lien de ton tableau')), champ(s.link, (v) => a.maj({ link: v, copied: '' }), { id: 'lien3', type: 'url', placeholder: 'https://' }));
+const champLien = (s, a) => h('div', { class: 'pile8' }, h('label', { for: 'lien3' }, t('Colle ici le lien de ton tableau')), champ(s.link, a.lien, { id: 'lien3', type: 'url', placeholder: 'https://' }),
+  s.link.trim() && !FN.lienValide(s.link) && h('p', { class: 'alerte' }, t('Ce lien est incomplet. Copie toute l’adresse affichée quand ton tableau est ouvert.')));
 function choixSites(s, a) {
   const d = s.d;
   return [h('div', { class: 'cadre' },
@@ -280,10 +307,26 @@ function choixSites(s, a) {
   !mesSites(d).length && h('p', { class: 'alerte' }, t('Choisis au moins un site.')),
   h('p', { class: 'doux' }, t('Leboncoin et PAP vendent des options aux locataires. Elles sont facultatives, tu peux candidater sans.'))];
 }
+const DEMANDES = { 5: 'Dis ce qui change', 8: 'Décris le problème', 16: 'Écris ce qu’on te demande', situation: 'Ajoute ta situation', lien: 'Ajoute l’annonce' };
+// Ce qui manque pour copier un texte complet : [bouton, ce qu'il fait], ou rien.
+function manqueTexte(s, a, id, n) {
+  const p = FN.prompt(n), k = FN.cleExtra(n);
+  if (p.t.includes('#FICHE#') && FN.incomplet(s.d)) return ['Complète tes critères', a.completer];
+  if (p.t.includes('#SITES#') && !mesSites(s.d).length) return ['Choisis tes sites', () => id === 'a1' ? a.element('as') : a.viser('site3')];
+  if (p.ask && !FN.facultatif(n) && !(s.ex[k] || '').trim()) return [DEMANDES[k], () => a.viser('x-' + id)];
+  if (FN.veutLien(n) && !FN.lienValide(s.link)) return ['Ajoute le lien', () => a.viser('lien3')];
+  return null;
+}
+// Les chiffres de la ville arrivent dans un fichier à part : le dire s'ils manquent.
+function etatReperes(s, a) {
+  const dep = FN.depDe(s.d.ville), x = s.communes === 'absent' ? 'absent' : dep && !(FN.REPERES && FN.REPERES[dep]) ? s.reperes[dep] : s.communes === 'attente' && s.d.ville ? 'attente' : '';
+  if (x === 'attente') return h('p', { class: 'doux', role: 'status' }, t('Les chiffres de ta ville se chargent. Attends un instant avant de copier.'));
+  return x === 'absent' && h('div', { class: 'actions serre' }, h('p', { role: 'status' }, t('Les chiffres de ta ville ne se sont pas chargés. Tu peux copier le texte sans eux.')), bouton('lien', t('Recharger les chiffres'), a.rechargerReperes));
+}
 function texteACopier(s, a, id, n) {
-  const bloque = FN.veutLien(n) && !FN.lienValide(s.link), corps = FN.texteDe(n, s.d, s.link, s.ex), vu = !!s.bodies[id];
-  return [h('div', { class: 'actions serre' },
-    bouton('plein', t(bloque ? 'Ajoute le lien' : s.copied === id ? 'Copié' : 'Copier le texte'), bloque ? () => a.viser('lien3') : () => a.copier(id, corps), { id: 'copier-' + id, 'aria-disabled': bloque, 'aria-live': 'polite' }),
+  const manque = manqueTexte(s, a, id, n), bloque = !!manque, corps = FN.texteDe(n, s.d, s.link, s.ex, s.lang), vu = !!s.bodies[id];
+  return [n === 1 && etatReperes(s, a), h('div', { class: 'actions serre' },
+    bouton('plein', t(bloque ? manque[0] : s.copied === id ? 'Copié' : 'Copier le texte'), bloque ? manque[1] : () => a.copier(id, corps), { id: 'copier-' + id, 'aria-disabled': bloque, 'aria-live': 'polite' }),
     bouton('lien', t(vu ? 'Cacher le texte' : 'Voir le texte'), () => a.maj({ bodies: { ...s.bodies, [id]: !vu } }), { 'aria-expanded': vu })),
   vu && h('pre', { tabindex: 0, lang: 'fr', 'aria-label': t('Texte à copier') }, corps)];
 }
@@ -303,20 +346,22 @@ function element(s, a, [id, titre, o]) {
     ouvert && h('div', { class: 'corps' + (suite ? ' decale' : '') },
       paras(o.a),
       o.sites && choixSites(s, a),
-      p && p.ask && h('div', { class: 'pile8' }, h('label', { for: 'x-' + id }, t(p.ask)), champ(s.ex[k] || '', (v) => a.maj({ ex: { ...s.ex, [k]: v }, copied: '' }), { id: 'x-' + id, placeholder: t(p.ex) })),
+      p && p.ask && h('div', { class: 'pile8' }, h('label', { for: 'x-' + id }, t(FN.facultatif(o.p) ? 'L’annonce, si tu l’as encore' : p.ask)), champ(s.ex[k] || '', (v) => a.maj({ ex: { ...s.ex, [k]: v }, copied: '' }), { id: 'x-' + id, placeholder: t(p.ex) })),
       p && FN.veutLien(o.p) && champLien(s, a),
       p && texteACopier(s, a, id, o.p),
       paras(o.b),
       o.lien && champLien(s, a),
       o.save && [h('div', { class: 'actions serre' }, bouton('plein', t('Télécharger la sauvegarde'), a.sauver), bouton('lien', t('Ouvrir une sauvegarde'), a.ouvrir)), s.note && h('p', { role: 'status' }, t(s.note))],
       o.docs && documents(),
-      suite && id !== 'v5' && (id !== 'as' || mesSites(s.d).length > 0) && bouton('contour', t('Suivant'), () => a.fait(id, suite[suite.indexOf(id) + 1]))));
+      suite && id !== 'v5' && (id !== 'as' || mesSites(s.d).length > 0) && bouton('contour', t('Suivant'), simple(() => a.fait(id, suite[suite.indexOf(id) + 1])))));
 }
 function listes(s, a) {
   const intro = { 3: 'Ces étapes se font avec ton IA : copie chaque texte, puis colle-le dans une conversation avec elle.', 4: 'Choisis ta question. S’il y a un texte à copier, colle-le dans une nouvelle conversation avec ton IA.' }[s.step];
   return h('main', { key: s.step }, h('h1', { tabindex: -1 }, t({ 2: 'Ta recherche', 3: 'Tes visites', 4: 'Aide' }[s.step])), intro && h('p', { class: 'large intro' }, t(intro)),
     s.note && FN.ouvertPar(s) !== 'e9' && h('p', { role: 'status' }, t(s.note)),
     FN.LISTES[s.step].map((u) => h('section', {}, u.titre && h('h2', {}, t(u.titre)), h('div', { class: 'liste' }, u.items.map((x) => element(s, a, x))))),
+    s.step === 2 && tableauAncien(s, a),
+    s.step === 3 && s.done.some((x) => x !== 'v1' && ETAPES3.includes(x)) && bouton('contour', t('Passer à une autre annonce'), a.autreAnnonce),
     s.step === 2 && bouton('contour', t('Passer aux visites'), () => a.aller(3)),
     s.step === 4 && REPERES.map((x) => h('p', { class: 'doux' }, t(x))));
 }

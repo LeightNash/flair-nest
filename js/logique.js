@@ -23,7 +23,7 @@ const CHOIX = {
   meuble: ['Vide', 'Meublé', 'Peu importe'],
   cuisine: ['Équipée', 'Équipée ou semi-équipée', 'Peu importe'],
   rdc: ['Oui', 'Non'],
-  asc: [['1', '1er'], ['2', '2e'], ['3', '3e'], ['4', '4e'], ['Peu importe', 'Peu importe']],
+  asc: [['0', 'Rez-de-chaussée'], ['1', '1er'], ['2', '2e'], ['3', '3e'], ['4', '4e'], ['Peu importe', 'Peu importe']],
   dpe: ['E', 'F', 'G'],
   refus: ['Colocation', 'Location saisonnière', 'Réservé aux étudiants', 'Candidature payante', 'Travaux en cours', 'Cuisine ou WC hors du logement'],
   envie: [['Non', 'Pas de préférence'], ['Souhait', 'Oui'], ['Bonus', 'Si possible']],
@@ -41,7 +41,19 @@ const chiffres = (v) => String(v).replace(/\D/g, '');
 // Ce qui suit les centimes (€, « euros », m²) est ignoré.
 const CENTIMES = /(\d)([.,]\d{0,2})(?!\d)/;
 const couper = (v) => { const x = String(v).replace(/m\s*2/i, 'm'), m = x.match(CENTIMES); return m ? [chiffres(x.slice(0, m.index + 1)), m[2]] : [chiffres(x), '']; };
-const saisie = (k, v) => ['loyer', 'entree', 'surface'].includes(k) ? couper(v).join('') : chiffres(v);
+// Une fourchette (« 550-650 », « 30 à 40 ») donne plusieurs nombres : un seul est gardé, le plus grand pour un maximum,
+// le plus petit pour un minimum.
+// Une espace ne sépare des milliers que devant trois chiffres (1 200). Le type (T2, 3 pièces) n'est pas un montant.
+const nombres = (v) => (String(v).replace(/m\s*2(?!\d)/gi, 'm').replace(/\b[tf]\s?\d(?!\d)|\b\d\s*(?:pi[eè]ces?|chambres?)/gi, ' ')
+  .match(/\d{1,2}(?:\s\d{3}(?!\d))+(?:[.,]\d*)?|\d[\d.,'’]*/g) || []);
+const MINIMUMS = ['surface', 'photos'];
+// « 1 2 » est le début de « 1 200 » : rien à signaler pendant la frappe.
+const estFourchette = (v) => nombres(v).length > 1 && !/^\s*\d{1,2}\s\d{1,2}\s*$/.test(v);
+const saisie = (k, v) => {
+  const l = nombres(v), taille = (x) => Number(couper(x).join('').replace(',', '.'));
+  const x = l.length < 2 ? l[0] || '' : l.reduce((a, b) => (MINIMUMS.includes(k) ? taille(b) < taille(a) : taille(b) > taille(a)) ? b : a).replace(/[.,'’]+$/, '');
+  return ['loyer', 'entree', 'surface'].includes(k) ? couper(x).join('') : chiffres(x);
+};
 const entier = (v) => couper(v)[0];
 const grouper = (v, s) => entier(v).replace(/\B(?=(\d{3})+(?!\d))/g, s);
 const euro = (v) => grouper(v, ' ') + ' €';
@@ -54,10 +66,12 @@ function zonesDe(v) {
   });
   if (!Object.hasOwn(FN.QUARTIERS, v)) return null;
   const nantes = v === 'Nantes';
-  return FN.QUARTIERS[v].map((noms, i) => {
+  // Le numéro d'un quartier de l'Insee ne change jamais : les sauvegardes s'en servent.
+  const usages = (FN.USAGES[v] || []).map((n) => ({ id: 'u-' + cle(n).replace(/ /g, '-'), t: n, court: n, code: '', plat: true, usage: true, reste: '', noms: [n] }));
+  return usages.concat(FN.QUARTIERS[v].map((noms, i) => {
     const t = nantes ? FN.SECTEURS_NANTES[i] : noms.slice(0, 2).join(', ');
     return { id: 'q' + (i + 1), t, court: t, code: '', plat: !nantes, reste: (nantes ? noms : noms.slice(2)).join(', '), noms };
-  });
+  }));
 }
 const zonesChoisies = (d) => (zonesDe(d.ville) || []).filter((z) => d.zones.includes(z.id));
 
@@ -75,23 +89,74 @@ function preparerCommunes() {
   });
   return communes;
 }
+// Nombre de fautes entre deux noms : lettre en trop, oubliée, changée ou inversée. S'arrête au-delà de max.
+function fautes(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let avant2 = [], avant = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const l = [i];
+    for (let j = 1; j <= b.length; j++) {
+      l[j] = Math.min(avant[j] + 1, l[j - 1] + 1, avant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) l[j] = Math.min(l[j], avant2[j - 2] + 1);
+    }
+    if (Math.min(...l) > max) return max + 1;
+    avant2 = avant; avant = l;
+  }
+  return avant[b.length];
+}
+const arrondissement = (ville, n) => ({ nom: ville, zone: String(n), note: n + (n === 1 ? 'er' : 'e') + ' arrondissement', exact: true });
+// « Paris 11 », « Lyon 3e », « 11e arrondissement de Paris ».
+function chercherArrondissement(m) {
+  const r = /^([a-z]+) ?,? ?(\d{1,2}) ?(?:er|e|eme|ieme)?(?: arr[a-z.]*)?$/.exec(m), q = r ? null : /^(\d{1,2}) ?(?:er|e|eme|ieme)?(?: arr[a-z.]*)?(?: de| a)? ([a-z]+)$/.exec(m);
+  const nom = r ? r[1] : q && q[2], n = Number(r ? r[2] : q && q[1]), ville = nom && Object.keys(FN.ARRONDISSEMENTS).find((v) => cle(v) === nom);
+  if (!ville) return null;
+  return n >= 1 && n <= FN.ARRONDISSEMENTS[ville].length ? [arrondissement(ville, n)] : [{ nom: ville, exact: true }];
+}
+function chercherCode(code, liste) {
+  if (code === '75116') return [arrondissement('Paris', 16)];
+  for (const v in FN.CODES) {
+    const n = Number(code.slice(3));
+    // 75000, 13000 et 69000 ne sont pas de vrais codes, mais beaucoup de gens les tapent.
+    if (code === FN.CODES[v] + '00') return [{ nom: v, exact: true }];
+    if (code.length === 5 && code.startsWith(FN.CODES[v]) && n >= 1 && n <= FN.ARRONDISSEMENTS[v].length) return [arrondissement(v, n)];
+  }
+  const l = FN.RATTACHEES.filter((x) => x[3] === code).map(rattachee);
+  if (!FN.POSTAUX || !communes) return l;
+  if (!postaux) postaux = FN.POSTAUX.split('|').map((x, i) => x.split(',').map((c) => c.length === 3 ? communes[i].code + c : c));
+  return l.concat(liste.filter((c, i) => postaux[i].some((x) => x.startsWith(code))).slice(0, code.length === 5 ? 60 : 6).map((c) => ({ ...c, exact: true })));
+}
+const rattachee = ([nom, ville, zone]) => ({ nom, ville, zone, note: 'Quartier de ' + ville, exact: true });
+let postaux = null;
+const chercheCode = (texte) => (/(?:^|\D)(\d{5})(?!\d)/.exec(texte) || /^\s*(\d{2,4})\s*$/.exec(texte) || [])[1];
+
+// Chaque réponse : nom affiché, ville à garder si elle diffère, arrondissement ou quartier à cocher.
+// exact : c'est bien ce qui est écrit. proche : seulement une faute de frappe possible.
 function chercherVilles(texte) {
   const m = cle(texte);
   if (!m) return [];
   const liste = preparerCommunes() || FN.VILLES.map((nom) => ({ nom, cle: cle(nom), complet: cle(nom), dep: '' }));
-  const exact = [], debut = [], milieu = [];
+  const code = chercheCode(texte), arr = !code && chercherArrondissement(m);
+  if (code) return chercherCode(code, liste);
+  if (arr) return arr;
+  // La liste va de la commune la plus peuplée à la moins peuplée : cet ordre est gardé.
+  const debut = [], milieu = [], anciennes = m.length > 2 ? FN.RATTACHEES.filter((x) => cle(x[0]).startsWith(m)).map(rattachee) : [];
   for (const c of liste) {
-    if (c.cle === m || c.complet === m) exact.push(c);
+    if (c.cle === m || c.complet === m) debut.push({ ...c, exact: true });
     else if (c.complet.startsWith(m)) debut.push(c);
     else if (m.length > 2 && c.cle.includes(' ' + m)) milieu.push(c);
   }
-  return [...exact, ...debut, ...milieu].slice(0, 6);
+  // Toutes les communes du même nom restent visibles, même au-delà de six.
+  const tout = [...anciennes, ...debut, ...milieu], trouvees = tout.filter((c, i) => i < 6 || c.exact);
+  if (trouvees.length || m.length < 4) return trouvees;
+  const max = m.length < 8 ? 1 : 2, proches = [];
+  for (const c of liste) { const n = fautes(m, c.cle, max); if (n <= max) proches.push([n, c]); }
+  return proches.sort((x, y) => x[0] - y[0]).slice(0, 3).map(([, c]) => ({ ...c, proche: true }));
 }
 
 // ---- Fiche et textes à copier ----
 const secteur = (d) => {
   if (!zonesDe(d.ville)) return d.libre || 'toute la ville';
-  return zonesChoisies(d).map((z) => z.code ? z.court + ' (' + z.code + ')' : z.noms.join(', ')).join(', ') || 'toute la ville';
+  return [...zonesChoisies(d).map((z) => z.code ? z.court + ' (' + z.code + ')' : z.noms.join(', ')), d.libre.trim()].filter(Boolean).join(', ') || 'toute la ville';
 };
 const envies = (d, v) => ENVIES.filter((x) => d.envies[x] === v).join(', ');
 const filtres = (d, v) => d.perso.filter((x) => x.v === v).map((x) => x.t).join(', ');
@@ -114,7 +179,7 @@ function fiche(d) {
     ['Surface', d.surface && d.surface.replace(/[.,]$/, '') + ' m² minimum'],
     ['Meublé ou vide', d.meuble],
     ['Cuisine', d.cuisine],
-    ['Étage', (d.rdc === 'Non' ? 'pas de rez-de-chaussée' : 'tous') + (d.asc === 'Peu importe' ? '' : ', ascenseur obligatoire au-dessus du ' + ordinal(d.asc))],
+    ['Étage', (d.rdc === 'Non' ? 'pas de rez-de-chaussée' : 'tous') + (d.asc === 'Peu importe' ? '' : d.asc === '0' ? ', ascenseur obligatoire dès le 1er étage' : ', ascenseur obligatoire au-dessus du ' + ordinal(d.asc))],
     ['DPE', d.dpe.length ? 'écarter ' + d.dpe.join(' et ') : 'tous'],
     ['Refus', d.refus.join(', ') || 'aucun'],
     ['Souhaits', envies(d, 'Souhait') || 'rien'],
@@ -127,20 +192,57 @@ function fiche(d) {
 const mesSites = (d) => [...SITES.filter((x) => d.sites.includes(x[0])).map((x) => x[1] + ' (' + x[2] + ')'), ...d.autres];
 const listeSites = (d) => 'MES SITES :\n' + (mesSites(d).map((x) => '- ' + x).join('\n') || '[à compléter]') + '\nCherche uniquement sur ces sites et n’en ajoute aucun sans mon accord. Ne paie rien et n’active aucune option payante. Si un site fait payer pour voir une annonce ou pour candidater, ou s’il bloque l’accès, ne cherche pas à contourner : note-le dans l’onglet Sites et passe au suivant.';
 
-const lienValide = (l) => /^https?:\/\/[^\s/]+\.\S+$/.test((l || '').trim());
+// Un lien copié sans https:// est complété. Une adresse qui n'en est pas une donne une chaîne vide.
+const lienPropre = (l) => {
+  const x = (l || '').trim(), y = /^[a-z0-9-]+(\.[a-z0-9-]+)+\/\S+$/i.test(x) ? 'https://' + x : x;
+  return /^https?:\/\/[^\s/]+\.\S+$/.test(y) ? y : '';
+};
+const lienValide = (l) => !!lienPropre(l);
 const prompt = (n) => FN.PROMPTS[n - 1];
 const veutLien = (n) => prompt(n).t.includes('#LIEN#');
 const cleExtra = (n) => prompt(n).k || n;
+// Relire un bail reste possible sans l'annonce.
+const facultatif = (n) => n === 14;
 // Un seul passage : ce que la personne a tapé n'est jamais pris pour un repère.
-const texteDe = (n, d, lien, ex) => prompt(n).t.replace(/#(LIEN|EXTRA|FICHE|SITES|REPERES|ONGLETREPERES|REGLEREPERES)#/g, (_, r) => ({
+const ANGLAIS = 'Reply to me in English, and write your notes in the spreadsheet in English. Keep the names of the tabs, columns and dropdown options in French, exactly as written below. Also keep these words in French in the spreadsheet: TBC, Aussi, Frais, Dispo, Infos, Terminé, Désactivé, Photos à venir, Refusée par moi, quartier à confirmer. Copy the rules for the Règles tab in French, word for word. Write any message or document meant for a landlord, an agency or a guarantor in French, followed by an English translation for me.\n\n';
+const texteDe = (n, d, lien, ex, lang) => (lang === 'en' ? ANGLAIS : '') + prompt(n).t.replace(/#(LIEN|EXTRA|SITUATION|FICHE|SITES|REPERES|ONGLETREPERES|REGLEREPERES)#/g, (_, r) => ({
   REPERES: () => FN.reperes(d).bloc,
   ONGLETREPERES: () => FN.reperes(d).onglet,
   REGLEREPERES: () => FN.reperes(d).regle,
-  LIEN: () => lienValide(lien) ? lien.trim() : '[colle le lien de ton tableau]',
-  EXTRA: () => (ex[cleExtra(n)] || '').trim() || '[à compléter]',
+  SITUATION: () => (ex.situation || '').trim() ? '\nMa situation : ' + ex.situation.trim() : '',
+  LIEN: () => lienPropre(lien) || '[colle le lien de ton tableau]',
+  EXTRA: () => (ex[cleExtra(n)] || '').trim() || (facultatif(n) ? 'je n\'ai plus l\'annonce. Ne me la demande pas et saute la comparaison avec elle.' : '[à compléter]'),
   FICHE: () => fiche(d),
   SITES: () => listeSites(d)
 })[r]());
+
+// ---- Ce qui manque, ce qui étonne ----
+// Le premier critère à compléter avant de copier un texte qui contient la fiche, ou 0.
+const incomplet = (d) => [1, 5, 6, 11].find((n) => FN.manque(n, d)) || 0;
+const dateDe = (x) => {
+  const m = /^\s*(\d{1,2})[/.\s-](\d{1,2})[/.\s-](\d{4}|\d{2})\s*$/.exec(x);
+  if (!m) return null;
+  const a = Number(m[3]) + (m[3].length === 2 ? 2000 : 0), r = new Date(a, m[2] - 1, m[1]);
+  return { existe: r.getMonth() === m[2] - 1 && r.getDate() === Number(m[1]), jour: r };
+};
+// Des avertissements, jamais bloquants : la personne peut avoir raison.
+function alertes(n, d, aujourdhui = new Date()) {
+  const r = [], v = (k) => Number(entier(d[k]));
+  if (n === 3) {
+    const evite = new Set(d.eviter.map(cle));
+    if (zonesChoisies(d).some((z) => evite.has(cle(z.t)) || z.noms.every((x) => evite.has(cle(x)))) || d.libre.split(',').some((x) => x.trim() && evite.has(cle(x)))) r.push('Un même quartier est choisi et évité. Retire-le d’un des deux côtés.');
+  }
+  if (n === 4 && dateDe(d.date)) {
+    const { existe, jour } = dateDe(d.date);
+    if (!existe) r.push('Cette date n’existe pas.');
+    else if (jour < new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate())) r.push('Cette date est déjà passée.');
+  }
+  if (n === 5 && d.loyer && (v('loyer') < 100 || v('loyer') > 10000)) r.push('Ce loyer paraît inhabituel. Vérifie le montant.');
+  if (n === 5 && d.entree && (v('entree') < 50 || v('entree') > 30000)) r.push('Ce montant à l’entrée paraît inhabituel. Vérifie-le.');
+  if (n === 6 && d.surface && (v('surface') < 9 || v('surface') > 400)) r.push('Cette surface paraît inhabituelle. Vérifie le nombre.');
+  if (n === 6 && ['4', '5 ou plus'].includes(d.pers) && d.types.length && d.types.every((x) => ['Studio', 'T1'].includes(x))) r.push('Un studio ou un T1 paraît petit pour le nombre de personnes choisi.');
+  return r;
+}
 
 // ---- Sauvegarde ----
 const ligne = (x) => typeof x === 'string' ? x.replace(/[\u0000-\u001f]+/g, ' ') : typeof x === 'number' ? String(x) : '';
@@ -161,14 +263,20 @@ function nettoyer(x) {
   if (Array.isArray(o.perso)) o.perso.forEach((p) => { const t = ligne(p && p.t); if (t && !d.perso.some((y) => y.t === t)) d.perso.push({ t, v: CHOIX.perso.includes(p.v) ? p.v : 'Obligatoire' }); });
   return d;
 }
+// La fiche telle qu'elle était à la création du tableau, pour savoir si elle a changé depuis.
+const trace = (d) => ligne(fiche(d));
+const aChange = (s) => !!s.base && lienValide(s.link) && s.base !== trace(s.d);
+// copie : la fiche au dernier envoi à l'IA. lienBase : le dernier lien valide, même si le champ a été vidé depuis.
+const baseDe = (s) => s.base || (lienValide(s.link) ? trace(s.d) : '');
 const ETAPES2 = ['a0', 'as', 'a1', 'a2', 'a3', 'a4'], ETAPES3 = ['v1', 'v2', 'v3', 'v4', 'v5'];
 function reprendre(f) {
   const borne = (v, a, b) => Math.min(b, Math.max(a, Math.floor(Number(v)) || 0));
   const max = borne(f.max, 1, 12), edit = borne(f.edit, 0, max) || (max < 12 ? max : 0), ex = {};
   if (f.ex && typeof f.ex === 'object') FN.PROMPTS.forEach((p) => { const k = p.k || p.n, v = ligne(f.ex[k]); if (p.ask && v) ex[k] = v; });
-  return { d: nettoyer(f.d), max, edit, word: ligne(f.word), persoWord: ligne(f.persoWord), link: ligne(f.link), ex, done: lignes(f.done).filter((x) => [...ETAPES2, ...ETAPES3].includes(x)) };
+  const d = nettoyer(f.d), link = ligne(f.link);
+  return { d, base: baseDe({ base: ligne(f.base), d, link }), copie: ligne(f.copie), lienBase: lienPropre(ligne(f.lienBase)) || lienPropre(link), max, edit, word: ligne(f.word), persoWord: ligne(f.persoWord), link, ex, done: lignes(f.done).filter((x) => [...ETAPES2, ...ETAPES3].includes(x)) };
 }
-const sauvegarde = (s) => JSON.stringify({ logement: 1, d: s.d, max: s.max, edit: s.edit, word: s.word, persoWord: s.persoWord, link: s.link, ex: s.ex, done: s.done }, null, 1);
+const sauvegarde = (s) => JSON.stringify({ logement: 1, d: s.d, base: baseDe(s), copie: s.copie, lienBase: s.lienBase || lienPropre(s.link), max: s.max, edit: s.edit, word: s.word, persoWord: s.persoWord, link: s.link, ex: s.ex, done: s.done }, null, 1);
 // Rend null si le fichier n'est pas une sauvegarde de cette page.
 function lireSauvegarde(texte) {
   try {
@@ -177,5 +285,5 @@ function lireSauvegarde(texte) {
   } catch (e) { return null; }
 }
 
-Object.assign(FN, { SITES, PAYANTS, ENVIES, CHOIX, NOMBRES, ETAPES2, ETAPES3, vide, flat, cle, chiffres, saisie, grouper, euro, estArr, zonesDe, zonesChoisies, preparerCommunes, chercherVilles, ordinal, jours, photos, fiche, mesSites, listeSites, lienValide, prompt, veutLien, cleExtra, texteDe, nettoyer, reprendre, sauvegarde, lireSauvegarde });
+Object.assign(FN, { SITES, PAYANTS, ENVIES, CHOIX, NOMBRES, ETAPES2, ETAPES3, vide, flat, cle, chiffres, saisie, grouper, euro, estArr, zonesDe, zonesChoisies, preparerCommunes, chercherVilles, ordinal, jours, photos, fiche, mesSites, listeSites, estFourchette, entier, chercheCode, incomplet, alertes, trace, aChange, lienPropre, lienValide, prompt, veutLien, cleExtra, facultatif, texteDe, nettoyer, reprendre, sauvegarde, lireSauvegarde });
 })(globalThis.FN = globalThis.FN || {});

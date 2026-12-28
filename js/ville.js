@@ -45,7 +45,6 @@ function besoins(d) {
 
 // Les loyers d'annonce d'une ligne, en une phrase sans source. surPlace : « commune » ou « arrondissement ».
 function annonces(r, b, surPlace, court) {
-  if (!b.vide) return '';
   const zone = { c: surPlace, i: 'l’intercommunalité', z: 'une zone plus large' };
   const note = (calcul, prudence) => court ? (prudence ? ' (à prendre avec prudence)' : '') : (calcul ? ', calculé sur ' + zone[calcul] : '') + (prudence ? ', peu d’annonces, à prendre avec prudence' : '');
   const appart = b.appart ? liste([
@@ -63,7 +62,7 @@ function annonces(r, b, surPlace, court) {
 function phrases(r, b, surPlace) {
   const p = [], dire = (k, x) => { if (x) p.push([k, x]); };
   const a = annonces(r, b, surPlace);
-  dire('annonce', a && 'Loyer d’annonce estimé, charges comprises, logement vide (ANIL, 3e trimestre 2025) : ' + a + '.');
+  dire('annonce', a && 'Loyer d’annonce estimé, charges comprises, logement vide (ANIL, 3e trimestre 2025) : ' + a + '.' + (b.vide ? '' : ' Aucun chiffre pour un meublé, en général plus cher.'));
   dire('paye', b.vide && r.reel && 'Loyer payé par les locataires en place, hors charges, logement vide du privé (observatoires locaux des loyers, ' + r.annee + (r.niveau ? ', mesuré sur ' + NIVEAUX[r.niveau] : '') + ') : ' + prix(r.reel) + ' €/m²' +
     (r.reelBas && r.reelHaut ? ', la moitié des loyers entre ' + prix(r.reelBas) + ' et ' + prix(r.reelHaut) : '') + (r.reel1an ? ' ; arrivés depuis moins d’un an : ' + prix(r.reel1an) + ' €/m²' : '') + '.');
   dire('tendue', r.tendue && 'Zone tendue : ' + { o: 'oui', n: 'non', t: 'non (zone touristique, pour la fiscalité seulement)' }[r.tendue] + ' (ministère du Logement, décret du 22/12/2025).');
@@ -120,13 +119,14 @@ function reperes(d) {
   const bloc = '\n\nREPÈRES DE LA VILLE : ' + d.ville + (d.ville.includes('(') || d.ville === c.dep ? '' : ' (' + c.dep + ')') + '\nDes chiffres pour situer les annonces, pas des critères.\n' + parties.join('\n\n');
   const lien = ville.encadrement && ville.encadrement[3];
   const consignes = [
-    loyers && 'Comparer le loyer au m² de chaque annonce (loyer charges comprises divisé par la surface) au loyer d’annonce au m² de la ville ou de l’arrondissement, pour le même type, et noter l’écart dans À vérifier, sur la ligne Infos. Ne pas le comparer au loyer payé, hors charges.' + (d.meuble === 'Peu importe' ? ' Pour un meublé, préciser que le repère concerne les logements vides.' : ''),
-    lien && 'Les loyers sont encadrés ici : vérifier le barème sur ' + lien + ' et le rappeler sur la ligne Infos.'
+    loyers && 'Comparer le loyer au m² de chaque annonce (loyer charges comprises divisé par la surface) au loyer d’annonce au m² de la ville ou de l’arrondissement, pour le même type, et noter l’écart dans À vérifier, sur la ligne Infos. Ne pas le comparer au loyer payé, hors charges.' + (d.meuble !== 'Vide' ? ' Pour un meublé, préciser que le repère concerne les logements vides.' : ''),
+    lien && 'Les loyers sont encadrés ici : vérifier le barème sur ' + lien + ' et le rappeler sur la ligne Infos.',
+    'Si une annonce contredit cet onglet sur l’encadrement des loyers, le noter dans Infos, sans trancher.'
   ].filter(Boolean);
   return {
     bloc,
     onglet: '\n- Repères : recopie mot pour mot le bloc « REPÈRES DE LA VILLE », en bas.',
-    regle: consignes.length ? '\n23. Onglet Repères. ' + consignes.join(' ') + ' Ne jamais écarter une annonce ni changer son Avis pour cette raison.' : ''
+    regle: '\n23. Onglet Repères. ' + consignes.join(' ') + ' Ne jamais écarter une annonce ni changer son Avis pour cette raison.'
   };
 }
 
