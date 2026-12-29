@@ -82,6 +82,7 @@ main.accueil>p.large{max-width:34em}
 .contour{border:1.5px solid var(--ink);background:var(--bg)}
 a.contour{display:inline-flex;align-items:center;text-decoration:none}
 main>.contour{margin-top:12px}
+main>.lien{align-self:flex-start}
 .lien{min-height:44px;padding:6px 0;text-decoration:underline;text-underline-offset:4px}
 .choix{display:flex;flex-wrap:wrap;gap:8px}
 .choix.centre{align-items:center}
@@ -147,36 +148,30 @@ pre{margin:0;background:var(--tint);border-radius:12px;padding:18px 20px;max-hei
 .rangee .choix{gap:6px;flex-wrap:wrap}
 @keyframes apparait{from{opacity:0}}
 
-/* Vidéo */
-.video{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#1b1512;margin-top:10px}
-.video:fullscreen{border-radius:0;display:flex;align-items:center}
-.video video{display:block;width:100%;height:100%}
-.video button:focus-visible,.video input:focus-visible{outline-offset:-3px}
-.lire{position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;border-radius:12px}
-.lire svg{width:72px}
-.commandes{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 6px;background:#1b1512;color:#f6ede6;transition:opacity .15s}
-.commandes button{width:44px;height:44px;padding:10px;flex:none}
-.commandes input{flex:1;height:44px;margin:0;accent-color:var(--orange);cursor:pointer}
-.video.lit .commandes{opacity:0}
-.video.lit:hover .commandes,.video.lit .commandes:focus-within:has(:focus-visible){opacity:1}
+.affiner{display:flex;align-items:baseline;gap:12px}
+.affiner span{font-size:16px;font-weight:400;letter-spacing:0}
+.points{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+nav .abrege{display:none}
 
 /* Bouton d'aide */
 .aide{position:fixed;right:24px;bottom:24px;z-index:6;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 20px 8px 16px;border:1.5px solid var(--ink);border-radius:12px;background:var(--bg);font-weight:700}
 .sans-js{padding:24px}
 
-@media(prefers-reduced-motion:reduce){.question{animation:none}.jauge span,.commandes{transition:none}}
+@media(prefers-reduced-motion:reduce){.question{animation:none}.jauge span{transition:none}}
 @media(max-width:560px){
 .barre,nav{gap:8px}
 nav{white-space:nowrap}
 nav button{min-width:14px;flex:none}
 nav .nom{display:none}
 nav .ici .nom{display:inline}
+nav .entier{display:none}
+nav .abrege{display:inline}
 .langues button{width:28px}
 .critere{grid-template-columns:130px minmax(0,1fr) 18px;gap:8px}
 .critere>span:first-child{font-size:16px}
 }
 /* Petit téléphone : le nom de l'étape est déjà le titre de la page */
-@media(max-width:420px){
+@media(max-width:480px){
 nav .ici .nom{display:none}
 nav button{min-width:34px;text-align:center}
 }

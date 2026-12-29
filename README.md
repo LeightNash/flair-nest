@@ -7,16 +7,18 @@ Flair Nest t'aide à chercher un logement en location en France. Tu donnes tes c
 **Le but principal : tu peux le modifier comme tu veux avec ton IA.** Ouvre le dossier de Flair Nest avec une IA comme Claude et dis-lui ce que tu veux changer, ajouter ou retirer. Garde une copie du dossier avant : c'est ton retour en arrière.
 
 Ce qu'il sait faire au départ :
-- Te poser 11 questions sur la ville, le budget, la taille et tes refus
-- Préparer les textes à copier dans ton IA, avec tes réponses dedans
-- Ajouter au premier texte des repères chiffrés sur ta ville (loyers, encadrement, DPE, vie quotidienne)
-- Te guider pour créer le tableau, lancer la recherche et recevoir les nouvelles annonces
-- Préparer ton dossier, tes visites et la relecture du bail
+- Te poser 5 questions : la ville, les quartiers, le budget, la taille, meublé ou vide
+- Te laisser affiner si tu veux : endroits à éviter, qui emménage, frais à l'entrée, cuisine, étage, énergie, refus, envies, filtre à toi
+- Préparer un seul texte à copier pour la recherche, avec tes réponses dedans : ton IA avance en 5 étapes et tu réponds « ok » après chacune
+- Ajouter à ce texte des repères chiffrés sur ta ville (loyers, encadrement, DPE, vie quotidienne)
+- Faire créer ton tableau, lancer la recherche et programmer un passage chaque matin, si ton IA sait le faire
+- T'aider pour les visites, sans IA : modèle Word de dossier, message à l'annonceur, liste à cocher, signes d'arnaque, points avant de signer
+- Te donner deux textes à copier pour l'IA : quand on te demande de l'argent ou un document, et quand ton dossier est refusé
 - Sauvegarder ta recherche dans un fichier et la rouvrir ailleurs
 
 La page n'affiche et ne copie aucune annonce : c'est ton IA qui fait la recherche, sur ton compte. Il faut une IA capable d'ouvrir des sites et de modifier un tableau. Testé avec Claude, forfait Pro.
 
-Interface en français ou en anglais. Les textes à copier sont en français, comme les annonces.
+Interface en français ou en anglais. Les textes à copier et le message à l'annonceur sont en français, comme les annonces.
 
 ## Installer
 
@@ -54,16 +56,18 @@ Flair Nest helps you look for a home to rent in France. You give your criteria, 
 **The main point: you can change it however you like with your AI.** Open the Flair Nest folder with an AI such as Claude and tell it what you want to change, add or remove. Keep a copy of the folder first, so you can go back.
 
 What it does out of the box:
-- Ask you 11 questions about the city, budget, size and deal breakers
-- Prepare the texts to copy into your AI, with your answers in them
-- Add key figures about your city to the first text (rents, rent control, energy ratings, everyday surroundings)
-- Guide you to create the spreadsheet, run the search and get new listings
-- Prepare your application, your visits and the lease check
+- Ask you 5 questions: city, areas, budget, size, furnished or not
+- Let you fine-tune if you want: places to avoid, who is moving in, upfront fees, kitchen, floor, energy rating, deal breakers, wishes, your own filter
+- Prepare a single text to copy for the search, with your answers in it: your AI works in 5 steps and you reply "ok" after each one
+- Add key figures about your city to that text (rents, rent control, energy ratings, everyday surroundings)
+- Have your AI create the spreadsheet, run the search and schedule a run every morning, if it can
+- Help with visits, without AI: Word template for your application, message to the advertiser, checklist, scam signs, points to check before signing
+- Give you two texts to copy into your AI: when you are asked for money or a document, and when your application is turned down
 - Save your search to a file and open it elsewhere
 
 The page never shows or copies listings: your AI does the search, on your own account. You need an AI that can open websites and edit a spreadsheet. Tested with Claude, Pro plan.
 
-French or English interface. The texts to copy are in French, like the listings.
+French or English interface. The texts to copy and the message to the advertiser are in French, like the listings.
 
 ## Install
 

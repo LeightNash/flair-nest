@@ -3,9 +3,9 @@
 (function (FN) {
 const CLE = 'flair-nest-v1';
 FN.creerApp = (env) => {
-  const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', link: '', base: '', copie: '', lienBase: '', ex: {}, done: [] });
+  const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', base: '', copie: '', ex: {}, coches: [], done: [] });
   const passager = () => ({ city: null, zq: '', zo: false, siteWord: '', bodies: {}, copied: '', note: '', open: null, effacer: false, brut: {}, plage: {} });
-  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, vid: {}, communes: '', postaux: '', reperes: {} } };
+  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, communes: '', postaux: '', reperes: {} } };
   const lire = () => {
     try {
       const m = JSON.parse(env.lire(CLE));
@@ -13,8 +13,8 @@ FN.creerApp = (env) => {
     } catch (e) {}
   };
   const garder = () => {
-    const { d, base, copie, lienBase, max, edit, word, persoWord, link, ex, done, lang, sombre } = app.s;
-    try { env.garder(CLE, JSON.stringify({ d, base, copie, lienBase, max, edit, word, persoWord, link, ex, done, lang, sombre })); } catch (e) {}
+    const { d, base, copie, max, edit, word, persoWord, ex, coches, done, lang, sombre } = app.s;
+    try { env.garder(CLE, JSON.stringify({ v: 2, d, base, copie, max, edit, word, persoWord, ex, coches, done, lang, sombre })); } catch (e) {}
   };
   const afficher = () => {
     const { s } = app;
@@ -39,10 +39,11 @@ FN.creerApp = (env) => {
   const maj = (o) => { Object.assign(app.s, o); garder(); afficher(); };
   const d = (o) => maj({ d: { ...app.s.d, ...o } });
   const ouvrirCritere = (o) => { maj({ city: null, zq: '', note: '', brut: {}, plage: {}, ...o }); if (o.edit) env.montrer('critere-' + o.edit); };
-  const reste = () => app.s.max < 12 ? app.s.max : 0;
+  const reste = () => app.s.max < 5 ? app.s.max : 0;
+  const borne = (n) => FN.permis(n, app.s.max) || reste();
   // Un nom tapé mais pas encore ajouté n'est pas perdu quand on quitte la question.
-  const vider = () => { if (app.s.edit === 3) a.ajouterNom(true); if (app.s.edit === 12) a.ajouterFiltre(true); };
-  const montrerEtape = (step) => { const { s } = app; maj({ ...passager(), step, back: step === 4 && s.step && s.step !== 4 ? s.step : s.back, vid: {} }); env.haut(); };
+  const vider = () => { if (app.s.edit === 6) a.ajouterNom(true); if (app.s.edit === 14) a.ajouterFiltre(true); };
+  const montrerEtape = (step) => { const { s } = app; maj({ ...passager(), step, back: step === 4 && s.step && s.step !== 4 ? s.step : s.back }); env.haut(); };
 
   const a = app.a = {
     maj, d,
@@ -50,9 +51,9 @@ FN.creerApp = (env) => {
     viser: (id, tout) => env.viser(id, tout),
     aller(step) { if (step !== app.s.step) env.adresse(step, app.s.edit); montrerEtape(step); },
     // Bouton Retour du navigateur, d'une question à la précédente.
-    revenir(n) { vider(); ouvrirCritere({ edit: Math.min(n, app.s.max) || reste(), zo: n === 2 }); },
+    revenir(n) { vider(); ouvrirCritere({ edit: borne(n), zo: n === 5 }); },
     montrerEtape,
-    langue: (lang) => maj({ lang, vid: {} }),
+    langue: (lang) => maj({ lang }),
     theme: () => maj({ sombre: !app.s.sombre }),
     // Effacer demande d'abord un accord, sur place. Le clavier part du bouton qui garde tout.
     demanderZero() { maj({ effacer: true, note: '' }); env.viser('garder'); },
@@ -64,23 +65,27 @@ FN.creerApp = (env) => {
       const { s } = app, meme = v === s.d.ville;
       if (!meme) s.d = { ...s.d, ville: v, zones: zone ? [zone] : [], libre: '', eviter: [] };
       else if (zone && !s.d.zones.includes(zone)) s.d = { ...s.d, zones: [...s.d.zones, zone] };
-      ouvrirCritere(s.max === 1 || !meme ? { max: Math.max(s.max, 2), edit: 2, zo: true } : { edit: reste() });
+      // Une nouvelle ville ouvre ses quartiers.
+      const quartiers = !meme || s.max === 1;
+      s.max = Math.max(s.max, 2);
+      ouvrirCritere(quartiers ? { edit: 5, zo: true } : { edit: reste() });
       env.question(app.s.edit);
+      if (!app.s.edit) env.montrer('critere-1');
     },
-    critere(n) { vider(); ouvrirCritere({ edit: n, zo: n === 2 }); env.question(n); },
-    replier() { const n = app.s.edit; vider(); ouvrirCritere({ edit: reste(), zo: reste() === 2 }); env.question(app.s.edit); if (!reste()) env.montrer('critere-' + n); },
+    critere(n) { vider(); ouvrirCritere({ edit: n, zo: n === 5 }); env.question(n); },
+    replier() { const n = app.s.edit; vider(); ouvrirCritere({ edit: reste() }); env.question(app.s.edit); if (!reste()) env.montrer('critere-' + n); },
     suite() {
       const { s } = app, n = s.edit;
       if (FN.manque(n, s.d)) return;
       vider();
-      const max = n === s.max && s.max < 12 ? s.max + 1 : s.max;
-      ouvrirCritere({ max, edit: max < 12 ? max : 0, zo: max === 2 });
+      const max = n === s.max && s.max < 5 ? s.max + 1 : s.max;
+      ouvrirCritere({ max, edit: max < 5 ? max : 0 });
       env.question(app.s.edit);
-      if (max === 12) env.montrer('critere-' + n);
+      if (max === 5) env.montrer('critere-' + n);
     },
     valider() { const n = FN.incomplet(app.s.d); if (n) { ouvrirCritere({ edit: n }); env.question(n); } else a.aller(2); },
     // Depuis un texte à copier : ouvre la question sans réponse.
-    completer() { const n = Math.min(FN.incomplet(app.s.d), app.s.max); if (app.s.step !== 1) { app.s.edit = n; a.aller(1); } ouvrirCritere({ edit: n }); env.question(n); },
+    completer() { const i = FN.incomplet(app.s.d), n = app.s.max < 5 ? Math.min(i, app.s.max) : i; if (app.s.step !== 1) { app.s.edit = n; a.aller(1); } ouvrirCritere({ edit: n }); env.question(n); },
     // Pendant la frappe, le champ garde ce qui est tapé. En sortant, il montre le nombre retenu.
     nombre: (k, v) => maj({ brut: { ...app.s.brut, [k]: v }, plage: { ...app.s.plage, [k]: FN.estFourchette(v) }, d: { ...app.s.d, [k]: FN.saisie(k, v) } }),
     finNombre(k) {
@@ -115,44 +120,30 @@ FN.creerApp = (env) => {
       maj({ done: [...new Set([...app.s.done, id])], open: suivant || 'aucun', copied: '', siteWord: '' });
       env.montrer('titre-' + (suivant || id));
     },
-    // Un nouveau lien, c'est un nouveau tableau : il part des critères copiés pour l'IA, sinon de ceux du moment.
-    // Le même lien, vidé puis recollé, reste le même tableau.
-    lien(v) {
-      const { s } = app, x = FN.lienPropre(v), nouveau = x && x !== s.lienBase;
-      maj({ link: v, copied: '', ...(nouveau ? { lienBase: x, base: s.copie || FN.trace(s.d) } : {}) });
-    },
-    suivreTableau() { a.aller(4); a.element('e5'); env.viser('x-e5'); },
-    autreAnnonce() {
-      maj({ done: app.s.done.filter((x) => x === 'v1' || !FN.ETAPES3.includes(x)), ex: { ...app.s.ex, lien: '' }, open: 'v2', copied: '' });
-      env.viser('x-v2');
-    },
+    // La personne a donné ses nouveaux critères à son IA : la fiche du moment sert de repère.
+    tableauAJour() { const fiche = FN.trace(app.s.d); maj({ copie: fiche, base: fiche }); },
+    cocher: (x) => maj({ coches: app.s.coches.includes(x) ? app.s.coches.filter((y) => y !== x) : [...app.s.coches, x] }),
+    decocher: () => maj({ coches: [] }),
     rechargerReperes() { const { s } = app; maj({ communes: s.communes === 'absent' ? '' : s.communes, reperes: {} }); },
     copier(id, texte) {
-      const fiche = FN.trace(app.s.d), envoi = id === 'a1' ? { copie: fiche } : id === 'e5' ? { copie: fiche, base: fiche } : {};
+      // Copier le texte de la recherche coche la dernière étape, qui reste ouverte.
+      const envoi = id === 'a1' ? { copie: FN.trace(app.s.d), open: id, done: [...new Set([...app.s.done, id])] } : {};
       env.copier(texte, () => maj({ copied: id, ...envoi }), () => maj({ bodies: { ...app.s.bodies, [id]: true } }));
     },
     sauver: () => env.telecharger('flair-nest-sauvegarde.json', FN.sauvegarde(app.s)),
     ouvrir: () => env.choisirFichier((texte) => {
       const r = FN.lireSauvegarde(texte), { s } = app;
       if (!r) return maj({ note: 'Ce fichier n’est pas une sauvegarde de cette page.' });
-      const step = s.step || (r.max < 12 ? 1 : 2), open = s.step ? s.open : null;
+      const step = s.step || (r.max < 5 ? 1 : 2), open = s.step ? s.open : null;
       if (step !== s.step) a.aller(step);
       maj({ ...passager(), ...r, open, note: 'Ta recherche est rechargée.' });
-    }),
-
-    vid: (o) => { if (app.s.vid.on) { Object.assign(app.s.vid, o); afficher(); } },
-    lireVideo() { maj({ vid: { on: true, lit: true, temps: 0 } }); env.video('lire'); env.viser('lire-pause'); },
-    lirePause: () => env.video(app.s.vid.lit ? 'pause' : 'lire'),
-    avancer: (part) => env.video('avancer', part),
-    pleinEcran: () => env.video('plein'),
-    rateVideo: () => maj({ vid: { rate: true } }),
-    finVideo: () => { maj({ vid: {} }); env.video('fin'); }
+    })
   };
   // Un autre onglet a enregistré des réponses : celui-ci les reprend au lieu de les écraser, mais garde sa question ouverte.
   app.relire = () => {
     const { edit } = app.s;
     lire();
-    Object.assign(app.s, { edit: Math.min(edit, app.s.max) || reste(), brut: {}, plage: {} });
+    Object.assign(app.s, { edit: borne(edit), brut: {}, plage: {} });
     afficher();
   };
   app.demarrer = (step) => { lire(); app.s.step = step || 0; afficher(); };
@@ -225,19 +216,6 @@ const app = FN.creerApp({
     i.type = 'file'; i.accept = '.json,application/json';
     i.onchange = () => { if (i.files[0]) i.files[0].text().then(fini, () => fini('')); };
     i.click();
-  },
-  video(quoi, part) {
-    const v = page.querySelector('video'), cadre = $('cadre-video');
-    if (!v) return;
-    if (quoi === 'lire') { if (v.error) v.load(); const p = v.play(); if (p) p.catch(() => app.a.vid({ lit: false })); }
-    if (quoi === 'pause') v.pause();
-    if (quoi === 'avancer' && v.duration) v.currentTime = part * v.duration;
-    if (quoi === 'fin') { if (document.fullscreenElement) document.exitFullscreen(); v.load(); }
-    if (quoi === 'plein') {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (cadre.requestFullscreen) cadre.requestFullscreen();
-      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
-    }
   }
 });
 page.textContent = '';

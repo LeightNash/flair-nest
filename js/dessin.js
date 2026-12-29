@@ -1,5 +1,5 @@
 // Petit moteur d'affichage. h() décrit un élément, FN.poser() met la page à jour
-// en gardant ce qui n'a pas changé : le champ en cours de frappe, la vidéo, le défilement.
+// en gardant ce qui n'a pas changé : le champ en cours de frappe, le défilement.
 (function (FN) {
 const h = (tag, p, ...enfants) => ({ tag, p: p || {}, enfants: enfants.flat(Infinity).map((x) => x === false || x === null || x === undefined || x === '' ? null : typeof x === 'object' ? x : String(x)) });
 const SVG = 'http://www.w3.org/2000/svg';
