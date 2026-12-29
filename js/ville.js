@@ -89,14 +89,14 @@ function phrases(r, b, surPlace) {
 }
 const puces = (p) => p.map((x) => '- ' + x[1]).join('\n');
 
-// Le bloc à insérer, la ligne d'onglet et la règle qui vont avec. Tout est vide si les repères manquent.
-function reperes(d) {
+// Les repères d'une seule ville : le bloc, et ce qu'il faut savoir pour la règle. Rien s'ils manquent.
+function reperesVille(d) {
   const c = communeDe(d.ville), fichier = c && FN.REPERES && FN.REPERES[c.code], ville = fichier && ligne(fichier, c.brut);
-  if (!ville) return RIEN;
+  if (!ville) return null;
   const b = besoins(d), communes = phrases(ville, b, 'la commune'), parties = [puces(communes)];
   let loyers = communes.some((x) => x[0] === 'annonce'), payes = communes.some((x) => x[0] === 'paye');
   if (FN.estArr(d.ville)) {
-    const zones = FN.zonesDe(d.ville), choisies = FN.zonesChoisies(d), de = (z) => ligne(fichier, c.brut + '#' + z.id);
+    const zones = FN.zonesDe(d.ville), choisies = FN.zonesOfficielles(d), de = (z) => ligne(fichier, c.brut + '#' + z.id);
     if (choisies.length) {
       // Pour un arrondissement choisi, seulement ce qui diffère de la ville entière.
       const deja = new Set(communes.map((x) => x[1]));
@@ -117,15 +117,22 @@ function reperes(d) {
   }
   if (loyers && payes) parties.push('Ne compare pas le loyer d’annonce, charges comprises, au loyer payé, hors charges : ils ne mesurent pas la même chose.');
   const bloc = '\n\nREPÈRES DE LA VILLE : ' + d.ville + (d.ville.includes('(') || d.ville === c.dep ? '' : ' (' + c.dep + ')') + '\nDes chiffres pour situer les annonces, pas des critères.\n' + parties.join('\n\n');
-  const lien = ville.encadrement && ville.encadrement[3];
+  return { bloc, loyers, lien: ville.encadrement && ville.encadrement[3], nom: d.ville };
+}
+
+// Le bloc à insérer, la ligne d'onglet et la règle qui vont avec, pour toutes les villes de la recherche.
+// Tout est vide si les repères manquent.
+function reperes(d) {
+  const l = FN.lieux(d).map((x) => reperesVille({ ...d, ...x })).filter(Boolean), plusieurs = l.length > 1;
+  if (!l.length) return RIEN;
   const consignes = [
-    loyers && 'Comparer le loyer au m² de chaque annonce (loyer charges comprises divisé par la surface) au loyer d’annonce au m² de la ville ou de l’arrondissement, pour le même type, et noter l’écart dans À vérifier, sur la ligne Infos. Ne pas le comparer au loyer payé, hors charges.' + (d.meuble !== 'Vide' ? ' Pour un meublé, préciser que le repère concerne les logements vides.' : ''),
-    lien && 'Les loyers sont encadrés ici : vérifier le barème sur ' + lien + ' et le rappeler sur la ligne Infos.',
+    l.some((x) => x.loyers) && 'Comparer le loyer au m² de chaque annonce (loyer charges comprises divisé par la surface) au loyer d’annonce au m² de la ville ou de l’arrondissement, pour le même type, et noter l’écart dans À vérifier, sur la ligne Infos. Ne pas le comparer au loyer payé, hors charges.' + (d.meuble !== 'Vide' ? ' Pour un meublé, préciser que le repère concerne les logements vides.' : '') + (FN.enColoc(d) ? ' Ne pas faire cette comparaison pour une chambre en colocation.' : ''),
+    ...l.filter((x) => x.lien).map((x) => 'Les loyers sont encadrés ' + (plusieurs ? 'pour ' + x.nom : 'ici') + ' : vérifier le barème sur ' + x.lien + ' et le rappeler sur la ligne Infos.'),
     'Si une annonce contredit cet onglet sur l’encadrement des loyers, le noter dans Infos, sans trancher.'
   ].filter(Boolean);
   return {
-    bloc,
-    onglet: '\n- Repères : recopie mot pour mot le bloc « REPÈRES DE LA VILLE », en bas.',
+    bloc: l.map((x) => x.bloc).join(''),
+    onglet: plusieurs ? '\n- Repères : recopie mot pour mot les ' + l.length + ' blocs « REPÈRES DE LA VILLE », en bas.' : '\n- Repères : recopie mot pour mot le bloc « REPÈRES DE LA VILLE », en bas.',
     regle: '\n23. Onglet Repères. ' + consignes.join(' ') + ' Ne jamais écarter une annonce ni changer son Avis pour cette raison.'
   };
 }

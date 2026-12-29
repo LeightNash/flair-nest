@@ -962,7 +962,13 @@ FN.USAGES = {
   "Rennes": ["Centre-ville","Thabor","Sainte-Thérèse","Le Blosne","Bréquigny","Maurepas","Patton","Jeanne d’Arc","Beaulieu","Baud-Chardonnet","Sud-Gare","Bourg-l’Évesque","Moulin du Comte","Saint-Martin","EuroRennes","La Binquenais","Sacrés-Cœurs"],
   "Bordeaux": ["Saint-Michel","Mériadeck","Bassins à flot","Saint-Pierre","Triangle d’Or","Sainte-Croix","Saint-Genès","Belcier","Euratlantique","Ginko","Les Aubiers","La Benauge","Brazza"],
   "Nice": ["Libération","Carré d’Or","Gambetta","Saint-Maurice","Nice Méridia"],
-  "Grenoble": ["Villeneuve","Hyper-centre","Presqu’île","Bouchayer-Viallet","Caserne de Bonne","Grands Boulevards"]
+  "Grenoble": ["Villeneuve","Hyper-centre","Presqu’île","Bouchayer-Viallet","Caserne de Bonne","Grands Boulevards"],
+  "Angers": ["Centre-ville","La Doutre","Saint-Jacques","Nazareth","Belle-Beille","Lac de Maine","Hauts-de-Saint-Aubin","Verneau","Capucins","Monplaisir","Deux-Croix","Banchais","Grand-Pigeon","Saint-Serge","Ney","Chalouère","Justices","Madeleine","Saint-Léonard","La Roseraie","Orgemont","La Fayette","Éblé","L’Esvière"]
+};
+// Noms courants de Paris et de Marseille, avec les arrondissements qu’ils touchent. Source : Wikipédia, décembre 2026.
+FN.NOMS_COURANTS = {
+  "Paris": {"Alésia":[14],"Barbès":[9,10,18],"Bastille":[4,11,12],"Beaubourg":[3,4],"Beaugrenelle":[15],"Belleville":[10,11,19,20],"Bibliothèque François-Mitterrand":[13],"Butte-aux-Cailles":[13],"Buttes-Chaumont":[19],"Canal Saint-Martin":[10,11],"Châtelet":[1,4],"Commerce":[15],"Convention":[15],"Daumesnil":[12],"Denfert-Rochereau":[14],"Faubourg Saint-Antoine":[11,12],"Gambetta":[20],"Île Saint-Louis":[4],"Jourdain":[19,20],"Le Marais":[3,4],"Ménilmontant":[20],"Montmartre":[18],"Montorgueil":[1,2],"Montparnasse":[6,14,15],"Mouffetard":[5],"Nation":[11,12],"Oberkampf":[11],"Opéra":[2,9],"Passy":[16],"Pigalle":[9,18],"Place de Clichy":[8,9,17,18],"Place d’Italie":[13],"Place Monge":[5],"Porte de Versailles":[15],"Quartier latin":[5,6],"République":[3,10,11],"Sentier":[2],"Stalingrad":[10,19],"Trocadéro":[16],"Vaugirard":[15]},
+  "Marseille": {"Boulevard Chave":[4,5],"Canebière":[1],"Cours d’Estienne-d’Orves":[1],"Cours Julien":[1,6],"La Plaine":[1,5,6],"Le Panier":[2],"Longchamp":[1,4],"Luminy":[9],"Malmousque":[7],"Prado":[6,8],"Réformés":[1],"Rue Saint-Ferréol":[1,6],"Stade Vélodrome":[8],"Vallon des Auffes":[7],"Vieux-Port":[1,2,7]}
 };
 // Anciennes communes rattachées à une ville : nom, ville, quartier à cocher, code postal.
 FN.RATTACHEES = [["Lomme","Lille","u-lomme","59160"],["Hellemmes","Lille","u-hellemmes","59260"]];

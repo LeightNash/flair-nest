@@ -4,8 +4,8 @@
 const CLE = 'flair-nest-v1';
 FN.creerApp = (env) => {
   const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', base: '', link: '', copie: '', ex: {}, coches: [], done: [] });
-  const passager = () => ({ city: null, zq: '', zo: false, siteWord: '', bodies: {}, copied: '', note: '', open: null, effacer: false, brut: {}, plage: {} });
-  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, communes: '', postaux: '', reperes: {} } };
+  const passager = () => ({ city: null, zq: '', zo: false, siteWord: '', bodies: {}, copied: '', note: '', open: null, effacer: false, brut: {}, plage: {}, ajout: false });
+  const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, vid: {}, communes: '', postaux: '', reperes: {} } };
   const lire = () => {
     try {
       const m = JSON.parse(env.lire(CLE));
@@ -21,29 +21,30 @@ FN.creerApp = (env) => {
     // La liste des communes sert à choisir la ville, puis à trouver le département de ses repères.
     if ((s.step === 1 && s.edit === 1 || s.d.ville) && !s.communes) {
       s.communes = 'attente';
-      env.chargerCommunes((ok) => a.maj({ communes: ok ? 'pret' : 'absent' }));
+      env.chargerCommunes((ok) => a.maj({ communes: ok && FN.COMMUNES ? 'pret' : 'absent' }));
     }
     // Les codes postaux ne se chargent que si la personne en tape un.
     if (s.step === 1 && s.edit === 1 && s.city && FN.chercheCode(s.city) && !s.postaux) {
       s.postaux = 'attente';
       env.chargerPostaux((ok) => a.maj({ postaux: ok ? 'pret' : 'absent' }));
     }
+    // Un fichier abîmé arrive sans erreur mais sans chiffres : il compte comme absent, pour que la page le dise.
     // Les repères du département se chargent dès que la ville est connue : choix, recherche reprise ou sauvegarde rouverte.
-    const dep = FN.depDe(s.d.ville);
-    if (dep && !(FN.REPERES && FN.REPERES[dep]) && !s.reperes[dep]) {
-      s.reperes[dep] = 'attente';
-      env.chargerReperes(dep, (ok) => a.maj({ reperes: { ...s.reperes, [dep]: ok ? 'pret' : 'absent' } }));
+    const deps = new Set(FN.lieux(s.d).map((x) => FN.depDe(x.ville)).filter((dep) => dep && !(FN.REPERES && FN.REPERES[dep]) && !s.reperes[dep]));
+    deps.forEach((dep) => { s.reperes[dep] = 'attente'; });
+    for (const dep of deps) {
+      env.chargerReperes(dep, (ok) => a.maj({ reperes: { ...s.reperes, [dep]: ok && FN.REPERES && FN.REPERES[dep] ? 'pret' : 'absent' } }));
     }
     env.afficher(FN.ecran(s, a), s);
   };
   const maj = (o) => { Object.assign(app.s, o); garder(); afficher(); };
   const d = (o) => maj({ d: { ...app.s.d, ...o } });
-  const ouvrirCritere = (o) => { maj({ city: null, zq: '', note: '', brut: {}, plage: {}, ...o }); if (o.edit) env.montrer('critere-' + o.edit); };
+  const ouvrirCritere = (o) => { maj({ city: null, zq: '', note: '', brut: {}, plage: {}, ajout: false, ...o }); if (o.edit) env.montrer('critere-' + o.edit); };
   const reste = () => app.s.max < 5 ? app.s.max : 0;
   const borne = (n) => FN.permis(n, app.s.max) || reste();
   // Un nom tapé mais pas encore ajouté n'est pas perdu quand on quitte la question.
   const vider = () => { if (app.s.edit === 6) a.ajouterNom(true); if (app.s.edit === 14) a.ajouterFiltre(true); };
-  const montrerEtape = (step) => { const { s } = app; maj({ ...passager(), step, back: step === 4 && s.step && s.step !== 4 ? s.step : s.back }); env.haut(); };
+  const montrerEtape = (step) => { const { s } = app; maj({ ...passager(), step, back: step === 4 && s.step && s.step !== 4 ? s.step : s.back, vid: {} }); env.haut(); };
 
   const a = app.a = {
     maj, d,
@@ -53,25 +54,44 @@ FN.creerApp = (env) => {
     // Bouton Retour du navigateur, d'une question à la précédente.
     revenir(n) { vider(); ouvrirCritere({ edit: borne(n), zo: n === 5 }); },
     montrerEtape,
-    langue: (lang) => maj({ lang }),
+    langue: (lang) => maj({ lang, vid: {} }),
     theme: () => maj({ sombre: !app.s.sombre }),
     // Effacer demande d'abord un accord, sur place. Le clavier part du bouton qui garde tout.
     demanderZero() { maj({ effacer: true, note: '' }); env.viser('garder'); },
     garderTout() { maj({ effacer: false }); env.viser('zero'); },
     zero: () => maj({ ...depart(), ...passager() }),
 
-    // zone : l'arrondissement ou le quartier à cocher, quand il est connu.
-    ville(v, zone) {
-      const { s } = app, meme = v === s.d.ville;
-      if (!meme) s.d = { ...s.d, ville: v, zones: zone ? [zone] : [], libre: '', eviter: [] };
-      else if (zone && !s.d.zones.includes(zone)) s.d = { ...s.d, zones: [...s.d.zones, zone] };
+    // Remplace les villes de la recherche. Les endroits à éviter d'une ville retirée partent avec elle.
+    poserLieux(l) {
+      const { s } = app, noms = (x) => (FN.zonesDe(x.ville) || []).flatMap((z) => z.noms), restent = l.flatMap(noms);
+      const partis = FN.lieux(s.d).filter((x) => !l.some((y) => y.ville === x.ville)), gardees = FN.lieux(s.d).length > partis.length, otes = new Set(partis.flatMap(noms).filter((x) => !restent.includes(x)));
+      const [tete = { ville: '', zones: [], libre: '' }, ...plus] = l;
+      s.d = { ...s.d, ...tete, plus, eviter: gardees ? s.d.eviter.filter((x) => !otes.has(x)) : [] };
+    },
+    // Une ou plusieurs villes choisies : [{ ville, zones, libre }]. En ajout, elles rejoignent les autres.
+    // zones : les arrondissements ou quartiers à cocher, quand ils sont connus.
+    villes(choix) {
+      const { s } = app, avant = FN.lieux(s.d), ajout = FN.enAjout(s), seule = !ajout && choix.length === 1;
+      const neufs = choix.map((x) => {
+        const deja = avant.find((y) => y.ville === x.ville), zones = x.zones || [], libre = x.libre || '';
+        return deja ? { ...deja, zones: [...new Set([...deja.zones, ...zones])], libre: deja.libre || libre } : { ville: x.ville, zones, libre };
+      });
+      const autres = (ajout ? avant : seule ? avant.slice(1) : []).filter((x) => !neufs.some((y) => y.ville === x.ville));
+      const l = (ajout ? [...autres, ...neufs] : [...neufs, ...autres]).slice(0, FN.VILLES_MAX);
       // Une nouvelle ville ouvre ses quartiers.
-      const quartiers = !meme || s.max === 1;
+      const i = l.findIndex((x) => !avant.some((y) => y.ville === x.ville)), quartiers = i >= 0 || s.max === 1;
+      a.poserLieux(l);
       s.max = Math.max(s.max, 2);
-      ouvrirCritere(quartiers ? { edit: 5, zo: true } : { edit: reste() });
+      ouvrirCritere(quartiers ? { edit: 5, zo: i > 0 ? i : true } : { edit: reste() });
       env.question(app.s.edit);
       if (!app.s.edit) env.montrer('critere-1');
     },
+    ville: (ville, zones, libre) => a.villes([{ ville, zones, libre }]),
+    // Les quartiers de la ville numéro i.
+    lieu(i, o) { const l = FN.lieux(app.s.d); l[i] = { ...l[i], ...o }; a.poserLieux(l); maj({}); },
+    basculerZone(i, id) { const { zones } = FN.lieux(app.s.d)[i]; a.lieu(i, { zones: zones.includes(id) ? zones.filter((x) => x !== id) : [...zones, id] }); },
+    retirerVille(i) { a.poserLieux(FN.lieux(app.s.d).filter((x, j) => j !== i)); maj({ city: null }); env.viser('ville3'); },
+    ajouterVille() { ouvrirCritere({ edit: 1, ajout: true }); env.question(1); env.viser('ville3'); },
     critere(n) { vider(); ouvrirCritere({ edit: n, zo: n === 5 }); env.question(n); },
     replier() { const n = app.s.edit; vider(); ouvrirCritere({ edit: reste() }); env.question(app.s.edit); if (!reste()) env.montrer('critere-' + n); },
     suite() {
@@ -137,7 +157,15 @@ FN.creerApp = (env) => {
       const step = s.step || (r.max < 5 ? 1 : 2), open = s.step ? s.open : null;
       if (step !== s.step) a.aller(step);
       maj({ ...passager(), ...r, open, note: 'Ta recherche est rechargée.' });
-    })
+    }),
+
+    vid: (o) => { if (app.s.vid.on) { Object.assign(app.s.vid, o); afficher(); } },
+    lireVideo() { maj({ vid: { on: true, lit: true, temps: 0 } }); env.video('lire'); env.viser('lire-pause'); },
+    lirePause: () => env.video(app.s.vid.lit ? 'pause' : 'lire'),
+    avancer: (part) => env.video('avancer', part),
+    pleinEcran: () => env.video('plein'),
+    rateVideo: () => maj({ vid: { rate: true } }),
+    finVideo: () => { maj({ vid: {} }); env.video('fin'); }
   };
   // Un autre onglet a enregistré des réponses : celui-ci les reprend au lieu de les écraser, mais garde sa question ouverte.
   app.relire = () => {
@@ -192,7 +220,8 @@ const app = FN.creerApp({
   // La question ouverte est notée avec l'adresse, pour que Retour y revienne.
   adresse(step, q) { try { history.pushState({ q }, '', ADRESSES[step] || location.pathname + location.search); } catch (e) {} },
   question(q) { try { if (!history.state || history.state.q !== q) history.pushState({ q }, '', ADRESSES[1]); } catch (e) {} },
-  chargerCommunes: (fini) => charger('js/communes.js', fini),
+  // Les anciennes communes viennent avec. Sans elles, le reste marche quand même.
+  chargerCommunes: (fini) => charger('js/communes.js', (ok) => ok ? charger('js/anciennes.js', () => fini(true)) : fini(false)),
   chargerPostaux: (fini) => charger('js/codes-postaux.js', fini),
   chargerReperes: (dep, fini) => charger('js/reperes/' + dep + '.js', fini),
   copier(texte, ok, rate) {
@@ -216,6 +245,19 @@ const app = FN.creerApp({
     i.type = 'file'; i.accept = '.json,application/json';
     i.onchange = () => { if (i.files[0]) i.files[0].text().then(fini, () => fini('')); };
     i.click();
+  },
+  video(quoi, part) {
+    const v = page.querySelector('video'), cadre = $('cadre-video');
+    if (!v) return;
+    if (quoi === 'lire') { if (v.error) v.load(); const p = v.play(); if (p) p.catch(() => app.a.vid({ lit: false })); }
+    if (quoi === 'pause') v.pause();
+    if (quoi === 'avancer' && v.duration) v.currentTime = part * v.duration;
+    if (quoi === 'fin') { if (document.fullscreenElement) document.exitFullscreen(); v.load(); }
+    if (quoi === 'plein') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (cadre.requestFullscreen) cadre.requestFullscreen();
+      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    }
   }
 });
 page.textContent = '';

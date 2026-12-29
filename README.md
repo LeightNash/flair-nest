@@ -8,6 +8,8 @@ Flair Nest t'aide à chercher un logement en location en France. Tu donnes tes c
 
 Ce qu'il sait faire au départ :
 - Te poser 5 questions : la ville, les quartiers, le budget, la taille, meublé ou vide
+- Chercher dans 1 à 3 villes à la fois, avec les quartiers de chacune, et dans un seul tableau
+- Chercher un logement entier ou une chambre en colocation
 - Te laisser affiner si tu veux : endroits à éviter, qui emménage, frais à l'entrée, cuisine, étage, énergie, refus, envies, ancienneté et photos des annonces, filtre à toi
 - Préparer un seul texte à copier pour la recherche, avec tes réponses dedans : ton IA avance en 5 étapes et tu réponds « ok » après chacune
 - Ajouter à ce texte des repères chiffrés sur ta ville (loyers, encadrement, DPE, vie quotidienne)
@@ -28,9 +30,9 @@ Interface en français ou en anglais. Les textes à copier et le message à l'an
 
 ## Sources
 
-- Quartiers : Insee (Iris 2015, complété avec 2026), découpage officiel de Marseille et Wikipédia pour les noms courants de sept villes
+- Quartiers : Insee (Iris 2015, complété avec 2026), découpage officiel de Marseille et Wikipédia pour les noms courants de dix villes
 - Communes : Insee, Code officiel géographique 2026, classées par population avec geo.api.gouv.fr
-- Codes postaux : geo.api.gouv.fr (décembre 2026)
+- Codes postaux et anciennes communes : geo.api.gouv.fr (décembre 2026)
 - Police : Figtree, licence SIL Open Font (`polices/OFL.txt`)
 
 Repères des villes (`js/reperes`) :
@@ -57,6 +59,8 @@ Flair Nest helps you look for a home to rent in France. You give your criteria, 
 
 What it does out of the box:
 - Ask you 5 questions: city, areas, budget, size, furnished or not
+- Search in 1 to 3 cities at once, with the areas of each, in a single spreadsheet
+- Look for a whole home or a room in a flat share
 - Let you fine-tune if you want: places to avoid, who is moving in, upfront fees, kitchen, floor, energy rating, deal breakers, wishes, listing age and photos, your own filter
 - Prepare a single text to copy for the search, with your answers in it: your AI works in 5 steps and you reply "ok" after each one
 - Add key figures about your city to that text (rents, rent control, energy ratings, everyday surroundings)
@@ -77,9 +81,9 @@ French or English interface. The texts to copy and the message to the advertiser
 
 ## Sources
 
-- Areas: Insee (Iris 2015, completed with 2026), Marseille's official division and Wikipedia for common names in seven cities
+- Areas: Insee (Iris 2015, completed with 2026), Marseille's official division and Wikipedia for common names in ten cities
 - Towns: Insee, Code officiel géographique 2026, sorted by population with geo.api.gouv.fr
-- Postcodes: geo.api.gouv.fr (December 2026)
+- Postcodes and former towns: geo.api.gouv.fr (December 2026)
 - Font: Figtree, SIL Open Font License (`polices/OFL.txt`)
 
 City figures (`js/reperes`):

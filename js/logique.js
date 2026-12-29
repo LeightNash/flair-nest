@@ -19,7 +19,7 @@ const CHOIX = {
   mode: [['ecarter', 'Ne pas me les montrer'], ['prevenir', 'Me les montrer avec un avertissement']],
   pers: ['1', '2', '3', '4', '5 ou plus'],
   animal: ['Oui', 'Non'],
-  types: ['Studio', 'T1', 'T2', 'T3', 'T4', 'T5 ou plus', 'Maison'],
+  types: ['Studio', 'T1', 'T2', 'T3', 'T4', 'T5 ou plus', 'Maison', 'Chambre en colocation'],
   meuble: ['Vide', 'Meublé', 'Peu importe'],
   cuisine: ['Équipée', 'Équipée ou semi-équipée', 'Peu importe'],
   rdc: ['Oui', 'Non'],
@@ -30,7 +30,8 @@ const CHOIX = {
   perso: ['Obligatoire', 'Si possible']
 };
 const valeurs = (k) => CHOIX[k].map((x) => Array.isArray(x) ? x[0] : x);
-const vide = () => ({ ville: '', zones: [], libre: '', eviter: [], mode: 'ecarter', pers: '', animal: 'Non', date: '', loyer: '', entree: '', types: [], surface: '', meuble: 'Peu importe', cuisine: 'Peu importe', rdc: 'Oui', asc: 'Peu importe', dpe: [], refus: [], envies: {}, jours: '30', photos: '3', perso: [], sites: ['lbc', 'sl', 'bi', 'pap'], autres: [] });
+// plus : les autres villes de la recherche, [{ ville, zones, libre }], deux au maximum.
+const vide = () => ({ ville: '', zones: [], libre: '', plus: [], eviter: [], mode: 'ecarter', pers: '', animal: 'Non', date: '', loyer: '', entree: '', types: [], surface: '', meuble: 'Peu importe', cuisine: 'Peu importe', rdc: 'Oui', asc: 'Peu importe', dpe: [], refus: [], envies: {}, jours: '30', photos: '3', perso: [], sites: ['lbc', 'sl', 'bi', 'pap'], autres: [] });
 const NOMBRES = ['loyer', 'entree', 'surface', 'jours', 'photos'];
 
 const flat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -59,21 +60,33 @@ const grouper = (v, s) => entier(v).replace(/\B(?=(\d{3})+(?!\d))/g, s);
 const euro = (v) => grouper(v, ' ') + ' €';
 
 const estArr = (v) => Object.hasOwn(FN.ARRONDISSEMENTS, v);
+const usage = (n) => ({ id: 'u-' + cle(n).replace(/ /g, '-'), t: n, court: n, code: '', plat: true, usage: true, reste: '', noms: [n] });
 function zonesDe(v) {
-  if (estArr(v)) return FN.ARRONDISSEMENTS[v].map((noms, i) => {
-    const court = (i + 1) + (i ? 'e' : 'er');
-    return { id: String(i + 1), t: court + ' arrondissement', court, code: FN.CODES[v] + String(i + 1).padStart(2, '0'), noms };
-  });
+  if (estArr(v)) {
+    const code = (n) => FN.CODES[v] + String(n).padStart(2, '0');
+    return FN.ARRONDISSEMENTS[v].map((noms, i) => {
+      const court = (i + 1) + (i ? 'e' : 'er');
+      return { id: String(i + 1), t: court + ' arrondissement', court, code: code(i + 1), noms };
+    }).concat(Object.entries(FN.NOMS_COURANTS[v] || {}).map(([n, arr]) => ({ ...usage(n), arr: arr.map(String), reste: arr.map(code).join(', ') })));
+  }
   if (!Object.hasOwn(FN.QUARTIERS, v)) return null;
   const nantes = v === 'Nantes';
   // Le numéro d'un quartier de l'Insee ne change jamais : les sauvegardes s'en servent.
-  const usages = (FN.USAGES[v] || []).map((n) => ({ id: 'u-' + cle(n).replace(/ /g, '-'), t: n, court: n, code: '', plat: true, usage: true, reste: '', noms: [n] }));
+  const usages = (FN.USAGES[v] || []).map(usage);
   return usages.concat(FN.QUARTIERS[v].map((noms, i) => {
     const t = nantes ? FN.SECTEURS_NANTES[i] : noms.slice(0, 2).join(', ');
     return { id: 'q' + (i + 1), t, court: t, code: '', plat: !nantes, reste: (nantes ? noms : noms.slice(2)).join(', '), noms };
   }));
 }
 const zonesChoisies = (d) => (zonesDe(d.ville) || []).filter((z) => d.zones.includes(z.id));
+// Un nom courant comme Bastille est remplacé par les arrondissements qu'il touche.
+function zonesOfficielles(d) {
+  const choisies = zonesChoisies(d), ids = new Set(choisies.flatMap((z) => z.arr || [z.id]));
+  return choisies.some((z) => z.arr) ? zonesDe(d.ville).filter((z) => ids.has(z.id)) : choisies;
+}
+// Toutes les villes de la recherche, la première en tête.
+const VILLES_MAX = 3;
+const lieux = (d) => d.ville ? [{ ville: d.ville, zones: d.zones, libre: d.libre }, ...d.plus] : [];
 
 // ---- Villes ----
 let communes = null;
@@ -104,13 +117,13 @@ function fautes(a, b, max) {
   }
   return avant[b.length];
 }
-const arrondissement = (ville, n) => ({ nom: ville, zone: String(n), note: n + (n === 1 ? 'er' : 'e') + ' arrondissement', exact: true });
+const arrondissement = (ville, n) => ({ nom: ville, zones: [String(n)], note: n + (n === 1 ? 'er' : 'e') + ' arrondissement', exact: true });
 // « Paris 11 », « Lyon 3e », « 11e arrondissement de Paris ».
 function chercherArrondissement(m) {
   const r = /^([a-z]+) ?,? ?(\d{1,2}) ?(?:er|e|eme|ieme)?(?: arr[a-z.]*)?$/.exec(m), q = r ? null : /^(\d{1,2}) ?(?:er|e|eme|ieme)?(?: arr[a-z.]*)?(?: de| a)? ([a-z]+)$/.exec(m);
   const nom = r ? r[1] : q && q[2], n = Number(r ? r[2] : q && q[1]), ville = nom && Object.keys(FN.ARRONDISSEMENTS).find((v) => cle(v) === nom);
   if (!ville) return null;
-  return n >= 1 && n <= FN.ARRONDISSEMENTS[ville].length ? [arrondissement(ville, n)] : [{ nom: ville, exact: true }];
+  return n >= 1 && n <= FN.ARRONDISSEMENTS[ville].length ? [arrondissement(ville, n)] : [{ nom: ville, exact: true, dernier: FN.ARRONDISSEMENTS[ville].length }];
 }
 function chercherCode(code, liste) {
   if (code === '75116') return [arrondissement('Paris', 16)];
@@ -125,9 +138,64 @@ function chercherCode(code, liste) {
   if (!postaux) postaux = FN.POSTAUX.split('|').map((x, i) => x.split(',').map((c) => c.length === 3 ? communes[i].code + c : c));
   return l.concat(liste.filter((c, i) => postaux[i].some((x) => x.startsWith(code))).slice(0, code.length === 5 ? 60 : 6).map((c) => ({ ...c, exact: true })));
 }
-const rattachee = ([nom, ville, zone]) => ({ nom, ville, zone, note: 'Quartier de ' + ville, exact: true });
+const rattachee = ([nom, ville, zone]) => ({ nom, ville, zones: [zone], genre: 'quartier', exact: true });
 let postaux = null;
 const chercheCode = (texte) => (/(?:^|\D)(\d{5})(?!\d)/.exec(texte) || /^\s*(\d{2,4})\s*$/.exec(texte) || [])[1];
+
+// ---- Quartiers et anciennes communes, tapés à la place d'une ville ----
+const sansArticle = (m) => m.replace(/^(?:le|la|les|l) /, '');
+let quartiers = null;
+function chercherQuartiers(m) {
+  if (!quartiers) quartiers = FN.VILLES.flatMap((ville) => {
+    const vus = new Set();
+    // Le nom courant passe avant le quartier officiel du même nom.
+    return zonesDe(ville).sort((x, y) => !!y.usage - !!x.usage).flatMap((z) => z.noms.map((nom) => ({ nom, ville, cv: cle(ville), zones: [z.id], cle: sansArticle(cle(nom)), genre: 'quartier' }))).filter((x) => !vus.has(x.cle) && vus.add(x.cle));
+  });
+  // « Bastille Paris » et « Paris Bastille » : le nom est cherché dans cette ville seulement.
+  const v = FN.VILLES.map(cle).find((x) => m.startsWith(x + ' ') || m.endsWith(' ' + x));
+  const q = sansArticle(v ? (m.startsWith(v + ' ') ? m.slice(v.length) : m.slice(0, -v.length)).trim() : m), l = v ? quartiers.filter((x) => x.cv === v) : quartiers;
+  if (q.length < 3) return { justes: [], debuts: [] };
+  return { justes: l.filter((x) => x.cle === q).map((x) => ({ ...x, exact: true })), debuts: l.filter((x) => x.cle.startsWith(q)) };
+}
+let anciennesCommunes = null;
+function chercherAnciennes(m) {
+  if (!FN.ANCIENNES || !communes || m.length < 3) return { justes: [], debuts: [] };
+  if (!anciennesCommunes) anciennesCommunes = FN.ANCIENNES.split('\n').map((l) => { const [nom, rang] = l.split('|'); return { nom, ville: communes[rang].nom, cle: cle(nom), genre: 'ancienne' }; });
+  // Le quartier du même nom est coché s'il existe. Sinon le nom est gardé, écrit à la main.
+  const finir = (x) => { const z = (zonesDe(x.ville) || []).find((y) => y.noms.some((n) => cle(n) === x.cle)); return z ? { ...x, zones: [z.id] } : { ...x, libre: x.nom }; };
+  return { justes: anciennesCommunes.filter((x) => x.cle === m).map((x) => ({ ...finir(x), exact: true })), debuts: anciennesCommunes.filter((x) => x.cle.startsWith(m)).slice(0, 6).map(finir) };
+}
+const REGIONS = ['Auvergne-Rhône-Alpes', 'Bourgogne-Franche-Comté', 'Bretagne', 'Centre-Val de Loire', 'Corse', 'Grand Est', 'Hauts-de-France', 'Île-de-France', 'Normandie', 'Nouvelle-Aquitaine', 'Occitanie', 'Pays de la Loire', 'Provence-Alpes-Côte d’Azur', 'PACA', 'Région parisienne', 'Alsace', 'Aquitaine', 'Auvergne', 'Bourgogne', 'Champagne-Ardenne', 'Franche-Comté', 'Languedoc-Roussillon', 'Limousin', 'Lorraine', 'Midi-Pyrénées', 'Nord-Pas-de-Calais', 'Picardie', 'Poitou-Charentes', 'Rhône-Alpes'];
+// Une région, ou un département quand aucune commune ne porte exactement ce nom (Paris reste une ville).
+const estRegion = (texte) => { const m = cle(texte), est = (l) => l.some((x) => cle(x) === m); return !!m && (est(REGIONS) || est(Object.values(FN.DEPARTEMENTS || {})) && !chercherVilles(texte).some((x) => x.exact && !x.genre)); };
+// « Grenoble ou Chambéry », « Paris, Le Marais », « 75011, 69003 » : la liste des villes, ou rien si un des noms est inconnu.
+// Un quartier d'une grande ville citée à côté est coché dans cette ville. Une région est laissée de côté et signalée (region).
+function plusieursVilles(texte) {
+  const parts = texte.split(/\s+(?:ou|et|or|and)\s+|\s*[,;/+&]\s*/i).map((x) => x.trim()).filter(Boolean), l = [];
+  if (parts.length < 2) return null;
+  const grande = (p) => FN.VILLES.find((v) => cle(v) === cle(p)), citees = parts.map(grande).filter(Boolean);
+  const dansVille = (p, k) => { for (const v of citees) { const x = chercherQuartiers(cle(v) + ' ' + cle(p))[k][0]; if (x) return x; } };
+  const trouver = (p) => {
+    if (grande(p)) return { nom: grande(p) };
+    const n = /^(\d{1,2}) ?(?:er|e|eme|ème)?$/i.exec(p), derniere = l[l.length - 1];
+    // « Paris 11 et 12 »
+    if (n) return derniere && estArr(derniere.ville) && n[1] >= 1 && n[1] <= FN.ARRONDISSEMENTS[derniere.ville].length ? arrondissement(derniere.ville, Number(n[1])) : null;
+    const r = chercherVilles(p), justes = r.filter((x) => x.exact);
+    if (/^\d+$/.test(p)) return justes.length === 1 ? justes[0] : null;
+    // « Aix » veut dire Aix-en-Provence avant le village d'Aix.
+    const connue = r[0] && !r[0].genre && FN.VILLES.includes(r[0].nom) && r[0].complet && r[0].complet.startsWith(cle(p) + ' ') && r[0];
+    return dansVille(p, 'justes') || connue || justes[0] || dansVille(p, 'debuts');
+  };
+  for (const p of parts) {
+    if (!grande(p) && estRegion(p)) { l.region = true; continue; }
+    const x = trouver(p);
+    if (!x) return null;
+    const ville = x.ville || x.nom, zones = x.zones || [], deja = l.find((y) => y.ville === ville);
+    if (deja) { deja.zones = [...new Set([...deja.zones, ...zones])]; deja.libre = [deja.libre, x.libre].filter(Boolean).join(', '); }
+    else l.push({ ville, zones, libre: x.libre || '' });
+  }
+  return l;
+}
 
 // Chaque réponse : nom affiché, ville à garder si elle diffère, arrondissement ou quartier à cocher.
 // exact : c'est bien ce qui est écrit. proche : seulement une faute de frappe possible.
@@ -146,8 +214,12 @@ function chercherVilles(texte) {
     else if (m.length > 2 && c.cle.includes(' ' + m)) milieu.push(c);
   }
   // Toutes les communes du même nom restent visibles, même au-delà de six.
-  const tout = [...anciennes, ...debut, ...milieu], trouvees = tout.filter((c, i) => i < 6 || c.exact);
+  // Un quartier ou une ancienne commune du nom exact passe devant, sauf si une commune actuelle porte ce nom.
+  const q = chercherQuartiers(m), a = chercherAnciennes(m), noms = new Set(anciennes.map((x) => x.nom + x.ville)), autres = [...q.justes.slice(0, 6), ...a.justes].filter((x) => !noms.has(x.nom + x.ville) && noms.add(x.nom + x.ville));
+  const villes = [...debut, ...milieu], tout = [...anciennes, ...(debut.some((c) => c.exact) ? [...villes, ...autres] : [...autres, ...villes])], trouvees = tout.filter((c, i) => i < 6 || c.exact);
   if (trouvees.length || m.length < 4) return trouvees;
+  const debuts = [...q.debuts, ...a.debuts].slice(0, 6);
+  if (debuts.length) return debuts;
   const max = m.length < 8 ? 1 : 2, proches = [];
   for (const c of liste) { const n = fautes(m, c.cle, max); if (n <= max) proches.push([n, c]); }
   return proches.sort((x, y) => x[0] - y[0]).slice(0, 3).map(([, c]) => ({ ...c, proche: true }));
@@ -156,7 +228,7 @@ function chercherVilles(texte) {
 // ---- Fiche et textes à copier ----
 const secteur = (d) => {
   if (!zonesDe(d.ville)) return d.libre || 'toute la ville';
-  return [...zonesChoisies(d).map((z) => z.code ? z.court + ' (' + z.code + ')' : z.noms.join(', ')), d.libre.trim()].filter(Boolean).join(', ') || 'toute la ville';
+  return [...zonesChoisies(d).map((z) => z.code ? z.court + ' (' + z.code + ')' : z.noms.join(', ') + (z.arr ? ' (' + z.reste + ')' : '')), d.libre.trim()].filter(Boolean).join(', ') || 'toute la ville';
 };
 const envies = (d, v) => ENVIES.filter((x) => d.envies[x] === v).join(', ');
 const filtres = (d, v) => d.perso.filter((x) => x.v === v).map((x) => x.t).join(', ');
@@ -164,25 +236,35 @@ const ordinal = (n) => n + (n === '1' ? 'er' : 'e');
 const jours = (d) => d.jours || vide().jours;
 const photos = (d) => d.photos || vide().photos;
 
+// « Entrée au plus tard le » attend une date, mais la personne peut écrire des mots.
+const auPlusTard = (x) => /^\s*\d/.test(x) ? 'au plus tard le ' + x : /possible|imm[ée]diat|tout de suite/i.test(x) ? x.trim() : 'au plus tard : ' + x.trim();
+
+// Une colocation refusée et demandée à la fois : la demande l'emporte.
+const enColoc = (d) => d.types.includes('Chambre en colocation');
+const refus = (d) => d.refus.filter((x) => !(x === 'Colocation' && enColoc(d)));
+const REGLE_VILLES = '\nRègle pour ces villes : une seule recherche et un seul tableau pour toutes, avec les mêmes critères. Cherche dans chacune, à chaque passage. Partout où tu notes un quartier, écris la ville devant. À l’étape 3, partage les 12 quartiers entre les villes. À l’étape 4, trouve si possible au moins une annonce par ville.';
+const REGLE_COLOC = '\nRègle pour une chambre en colocation : le loyer et la surface sont ceux de ma chambre, pas du logement entier. Cherche dans la rubrique colocation de chaque site, si elle existe. Une cuisine ou des WC partagés entre colocataires sont normaux. Si l’annonce loue le logement entier à partager, ne divise pas le loyer : mets-la dans À trancher. Note dans À vérifier le nombre de colocataires, ce qui est partagé, et si le bail est individuel ou commun avec une clause de solidarité.';
+
 function fiche(d) {
+  const l = lieux(d), plusieurs = l.length > 1;
   const regleNoms = d.eviter.length ? '\nRègle pour ces noms : cherche-les dans le titre, le texte et l’adresse. S’ils y sont, ' + (d.mode === 'ecarter' ? 'écarte l’annonce et note le nom trouvé dans Déjà vues.' : 'garde l’annonce et note le nom trouvé dans À vérifier.') + ' Si l’annonce ne donne pas son quartier, garde-la et note « quartier à confirmer ».' : '';
   const regleFiltres = filtres(d, 'Obligatoire') ? '\nRègle pour ces filtres : si l’annonce dit le contraire, écarte-la. Si elle n’en parle pas, garde-la et note le filtre dans À vérifier.' : '';
   return 'MA FICHE DE RECHERCHE :\nProjet : Location\n' + [
-    ['Ville', d.ville],
-    ['Où', d.ville && secteur(d)],
+    plusieurs ? ['Villes', l.map((x) => x.ville).join(' ; ')] : ['Ville', d.ville],
+    ['Où', plusieurs ? l.map((x) => x.ville + ' : ' + secteur(x)).join(' ; ') + REGLE_VILLES : d.ville && secteur(d)],
     ['Quartiers et noms à éviter', (d.eviter.join(', ') || 'rien pour l’instant') + regleNoms],
     // Rien n'est écrit à la place de la personne : sans réponse ni animal, la ligne disparaît.
     (d.pers || d.animal === 'Oui') && ['Personnes', (d.pers || 'nombre non précisé') + (d.animal === 'Oui' ? ', avec un animal' : '')],
-    ['Entrée', d.date ? 'au plus tard le ' + d.date : 'pas de date limite'],
+    ['Entrée', d.date.trim() ? auPlusTard(d.date) : 'pas de date limite'],
     ['Loyer', d.loyer && euro(d.loyer) + ' maximum, charges comprises'],
     ['Frais d’entrée', d.entree ? euro(d.entree) + ' maximum' : 'pas de limite'],
-    ['Type', d.types.join(' ou ')],
+    ['Type', d.types.join(' ou ') + (enColoc(d) ? REGLE_COLOC : '')],
     ['Surface', d.surface && d.surface.replace(/[.,]$/, '') + ' m² minimum'],
     ['Meublé ou vide', d.meuble],
     ['Cuisine', d.cuisine],
     ['Étage', (d.rdc === 'Non' ? 'pas de rez-de-chaussée' : 'tous') + (d.asc === 'Peu importe' ? '' : d.asc === '0' ? ', ascenseur obligatoire dès le 1er étage' : ', ascenseur obligatoire au-dessus du ' + ordinal(d.asc))],
     ['DPE', d.dpe.length ? 'écarter ' + d.dpe.join(' et ') : 'tous'],
-    ['Refus', d.refus.join(', ') || 'aucun'],
+    ['Refus', refus(d).join(', ') || 'aucun'],
     ['Souhaits', envies(d, 'Souhait') || 'rien'],
     ['Bonus', envies(d, 'Bonus') || 'rien'],
     ['Annonces', jours(d) + ' jours au plus, ' + photos(d) + ' photos au moins'],
@@ -234,7 +316,7 @@ function alertes(n, d, aujourdhui = new Date()) {
   const r = [], v = (k) => Number(entier(d[k]));
   if (n === 6) {
     const evite = new Set(d.eviter.map(cle));
-    if (zonesChoisies(d).some((z) => evite.has(cle(z.t)) || z.noms.every((x) => evite.has(cle(x)))) || d.libre.split(',').some((x) => x.trim() && evite.has(cle(x)))) r.push('Un même quartier est choisi et évité. Retire-le d’un des deux côtés.');
+    if (lieux(d).some((l) => zonesChoisies(l).some((z) => evite.has(cle(z.t)) || z.noms.every((x) => evite.has(cle(x)))) || l.libre.split(',').some((x) => x.trim() && evite.has(cle(x))))) r.push('Un même quartier est choisi et évité. Retire-le d’un des deux côtés.');
   }
   if (n === 7 && dateDe(d.date)) {
     const { existe, jour } = dateDe(d.date);
@@ -258,8 +340,12 @@ function nettoyer(x) {
   NOMBRES.forEach((k) => { if (k in o) d[k] = saisie(k, ligne(o[k])); });
   ['mode', 'pers', 'animal', 'meuble', 'cuisine', 'rdc', 'asc'].forEach((k) => { if (valeurs(k).includes(o[k])) d[k] = o[k]; });
   ['types', 'dpe', 'refus'].forEach((k) => { const l = lignes(o[k]); d[k] = CHOIX[k].filter((v) => l.includes(v)); });
-  const ids = (zonesDe(d.ville) || []).map((z) => z.id);
-  d.zones = lignes(o.zones).filter((z) => ids.includes(z));
+  const zones = (ville, l) => { const ids = (zonesDe(ville) || []).map((z) => z.id); return lignes(l).filter((z) => ids.includes(z)); };
+  d.zones = zones(d.ville, o.zones);
+  if (d.ville && Array.isArray(o.plus)) o.plus.forEach((x) => {
+    const ville = ligne(x && x.ville);
+    if (ville && d.plus.length < VILLES_MAX - 1 && !lieux(d).some((y) => y.ville === ville)) d.plus.push({ ville, zones: zones(ville, x.zones), libre: ligne(x.libre) });
+  });
   d.eviter = lignes(o.eviter);
   d.autres = lignes(o.autres);
   if (Array.isArray(o.sites)) d.sites = lignes(o.sites).filter((s) => SITES.some((y) => y[0] === s));
@@ -308,5 +394,5 @@ function lireSauvegarde(texte) {
   } catch (e) { return null; }
 }
 
-Object.assign(FN, { SITES, PAYANTS, ENVIES, CHOIX, NOMBRES, ETAPES2, COCHES, vide, flat, cle, chiffres, saisie, grouper, euro, estArr, zonesDe, zonesChoisies, preparerCommunes, chercherVilles, ordinal, jours, photos, fiche, mesSites, listeSites, estFourchette, entier, chercheCode, incomplet, alertes, trace, aChange, prompt, cleExtra, texteDe, message, permis, nettoyer, reprendre, sauvegarde, lireSauvegarde });
+Object.assign(FN, { SITES, PAYANTS, ENVIES, CHOIX, NOMBRES, ETAPES2, COCHES, vide, flat, cle, chiffres, saisie, grouper, euro, estArr, zonesDe, zonesChoisies, zonesOfficielles, lieux, VILLES_MAX, estRegion, plusieursVilles, enColoc, refus, preparerCommunes, chercherVilles, ordinal, jours, photos, fiche, mesSites, listeSites, estFourchette, entier, chercheCode, incomplet, alertes, trace, aChange, prompt, cleExtra, texteDe, message, permis, nettoyer, reprendre, sauvegarde, lireSauvegarde });
 })(globalThis.FN = globalThis.FN || {});
