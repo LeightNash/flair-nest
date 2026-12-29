@@ -175,3 +175,4 @@ nav .abrege{display:inline}
 nav .ici .nom{display:none}
 nav button{min-width:34px;text-align:center}
 }
+@media(max-width:350px){.barre,nav{gap:4px}nav button{min-width:24px}.langues button{width:24px}}

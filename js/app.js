@@ -3,7 +3,7 @@
 (function (FN) {
 const CLE = 'flair-nest-v1';
 FN.creerApp = (env) => {
-  const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', base: '', copie: '', ex: {}, coches: [], done: [] });
+  const depart = () => ({ d: FN.vide(), max: 1, edit: 1, word: '', persoWord: '', base: '', link: '', copie: '', ex: {}, coches: [], done: [] });
   const passager = () => ({ city: null, zq: '', zo: false, siteWord: '', bodies: {}, copied: '', note: '', open: null, effacer: false, brut: {}, plage: {} });
   const app = { s: { ...depart(), ...passager(), step: 0, back: 2, lang: 'fr', sombre: true, faq: -1, communes: '', postaux: '', reperes: {} } };
   const lire = () => {
@@ -13,8 +13,8 @@ FN.creerApp = (env) => {
     } catch (e) {}
   };
   const garder = () => {
-    const { d, base, copie, max, edit, word, persoWord, ex, coches, done, lang, sombre } = app.s;
-    try { env.garder(CLE, JSON.stringify({ v: 2, d, base, copie, max, edit, word, persoWord, ex, coches, done, lang, sombre })); } catch (e) {}
+    const { d, base, link, copie, max, edit, word, persoWord, ex, coches, done, lang, sombre } = app.s;
+    try { env.garder(CLE, JSON.stringify({ v: 2, d, base, link, copie, max, edit, word, persoWord, ex, coches, done, lang, sombre })); } catch (e) {}
   };
   const afficher = () => {
     const { s } = app;

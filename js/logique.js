@@ -285,16 +285,21 @@ function migrer(d, etape) {
   const i = [d.ville, d.loyer, d.types.length && d.surface, d.meuble !== 'Peu importe' || etape > 7].findIndex((x) => !x);
   return i < 0 ? 5 : i + 1;
 }
+// Un lien copié sans https:// est complété. Une adresse qui n'en est pas une donne une chaîne vide.
+const lienPropre = (l) => {
+  const x = l.trim(), y = /^[a-z0-9-]+(\.[a-z0-9-]+)+\/\S+$/i.test(x) ? 'https://' + x : x;
+  return /^https?:\/\/[^\s/]+\.\S+$/i.test(y) ? y : '';
+};
 function reprendre(f) {
   const ex = {}, d = nettoyer(f.d), ancien = f.v !== 2;
   if (f.ex && typeof f.ex === 'object') Object.keys(f.ex).filter((k) => REPONSES.includes(k)).forEach((k) => { const v = ligne(f.ex[k]); if (v) ex[k] = v; });
   const max = ancien ? migrer(d, borne(f.max, 1, 12)) : borne(f.max, 1, 5);
   const edit = (ancien ? 0 : permis(borne(f.edit, 0, 14), max)) || (max < 5 ? max : 0);
-  // Une ancienne sauvegarde avec un lien de tableau mais sans repère : la fiche du moment sert de repère.
-  const base = ligne(f.base) || (/^\s*(https?:\/\/[^\s/]+\.\S+|[a-z0-9-]+(\.[a-z0-9-]+)+\/\S+)\s*$/i.test(ligne(f.link)) ? trace(d) : '');
-  return { d, base, copie: ligne(f.copie), max, edit, word: ligne(f.word), persoWord: ligne(f.persoWord), ex, coches: lignes(f.coches).filter((x) => COCHES.includes(x)), done: lignes(f.done).filter((x) => ETAPES2.includes(x)) };
+  // Le lien de tableau d'une ancienne sauvegarde est gardé : l'Aide le montre. Sans repère, la fiche du moment en sert.
+  const link = lienPropre(ligne(f.link)) || lienPropre(ligne(f.lienBase)), base = ligne(f.base) || (link ? trace(d) : '');
+  return { d, base, link, copie: ligne(f.copie), max, edit, word: ligne(f.word), persoWord: ligne(f.persoWord), ex, coches: lignes(f.coches).filter((x) => COCHES.includes(x)), done: lignes(f.done).filter((x) => ETAPES2.includes(x)) };
 }
-const sauvegarde = (s) => JSON.stringify({ logement: 1, v: 2, d: s.d, base: s.base, copie: s.copie, max: s.max, edit: s.edit, word: s.word, persoWord: s.persoWord, ex: s.ex, coches: s.coches, done: s.done }, null, 1);
+const sauvegarde = (s) => JSON.stringify({ logement: 1, v: 2, d: s.d, base: s.base, link: s.link, copie: s.copie, max: s.max, edit: s.edit, word: s.word, persoWord: s.persoWord, ex: s.ex, coches: s.coches, done: s.done }, null, 1);
 // Rend null si le fichier n'est pas une sauvegarde de cette page.
 function lireSauvegarde(texte) {
   try {

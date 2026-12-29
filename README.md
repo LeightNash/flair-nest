@@ -8,7 +8,7 @@ Flair Nest t'aide à chercher un logement en location en France. Tu donnes tes c
 
 Ce qu'il sait faire au départ :
 - Te poser 5 questions : la ville, les quartiers, le budget, la taille, meublé ou vide
-- Te laisser affiner si tu veux : endroits à éviter, qui emménage, frais à l'entrée, cuisine, étage, énergie, refus, envies, filtre à toi
+- Te laisser affiner si tu veux : endroits à éviter, qui emménage, frais à l'entrée, cuisine, étage, énergie, refus, envies, ancienneté et photos des annonces, filtre à toi
 - Préparer un seul texte à copier pour la recherche, avec tes réponses dedans : ton IA avance en 5 étapes et tu réponds « ok » après chacune
 - Ajouter à ce texte des repères chiffrés sur ta ville (loyers, encadrement, DPE, vie quotidienne)
 - Faire créer ton tableau, lancer la recherche et programmer un passage chaque matin, si ton IA sait le faire
@@ -57,7 +57,7 @@ Flair Nest helps you look for a home to rent in France. You give your criteria, 
 
 What it does out of the box:
 - Ask you 5 questions: city, areas, budget, size, furnished or not
-- Let you fine-tune if you want: places to avoid, who is moving in, upfront fees, kitchen, floor, energy rating, deal breakers, wishes, your own filter
+- Let you fine-tune if you want: places to avoid, who is moving in, upfront fees, kitchen, floor, energy rating, deal breakers, wishes, listing age and photos, your own filter
 - Prepare a single text to copy for the search, with your answers in it: your AI works in 5 steps and you reply "ok" after each one
 - Add key figures about your city to that text (rents, rent control, energy ratings, everyday surroundings)
 - Have your AI create the spreadsheet, run the search and schedule a run every morning, if it can

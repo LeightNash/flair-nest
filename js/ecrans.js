@@ -84,7 +84,7 @@ const accueil = (s, a) => h('main', { key: 0, class: 'accueil' },
     s.d.ville && bouton('lien', t('Recommencer à zéro'), a.demanderZero, { id: 'zero', 'aria-expanded': !!s.effacer }),
     bouton('lien', t('Ouvrir une sauvegarde'), a.ouvrir)),
   s.d.ville && s.effacer && h('div', { class: 'pile14', role: 'group', 'aria-labelledby': 'effacer' },
-    h('p', { id: 'effacer' }, t('Tes critères, le lien de ton tableau et ton avancement seront effacés.')),
+    h('p', { id: 'effacer' }, t('Tes critères, ton avancement et ce que tu as écrit pour tes visites seront effacés.'), s.link && ' ' + t('Le lien de ton tableau aussi.')),
     h('div', { class: 'actions' }, bouton('contour', t('Tout effacer'), a.zero), bouton('contour', t('Garder ma recherche'), a.garderTout, { id: 'garder' }))),
   s.note && h('p', { role: 'status' }, t(s.note)),
   h('div', { class: 'liste' }, FAQ.map(([q, paras], i) => {
@@ -284,7 +284,7 @@ const AIDE = [{ titre: 'Ta recherche', items: [
   ['e10', 'Je ne trouve pas assez d’annonces', { dire: '«\u00a0Je ne trouve pas assez d’annonces.\u00a0»', b: ['Tu vois quel critère bloque le plus et ce que tu gagnes en l’assouplissant.'] }],
   ['e7', 'Les annonces proposées ne me vont pas', { dire: '«\u00a0Les annonces ne me vont pas : elles sont trop loin du métro.\u00a0»', b: ['Rien n’est corrigé sans ton accord.'] }],
   ['e8', 'Un site ou le tableau ne marche plus', { dire: '«\u00a0Quelque chose ne marche plus : SeLoger ne donne plus rien.\u00a0»', b: ['La cause est cherchée d’abord. Rien n’est réparé sans ton accord.'] }],
-  ['e11', 'J’ai perdu ma conversation', { a: ['Ouvre une nouvelle conversation et colle seulement le lien de ton tableau. Ton IA te dit où tu en es, puis attend ton «\u00a0ok\u00a0».'] }],
+  ['e11', 'J’ai perdu ma conversation', { a: ['Ouvre une nouvelle conversation et colle seulement le lien de ton tableau. Ton IA te dit où tu en es, puis attend ton «\u00a0ok\u00a0».'], lien: 1 }],
   ['e12', 'Ma recherche consomme trop', { a: ['Ouvre une nouvelle conversation pour chaque passage et donne seulement le lien du tableau. Pour lire moins de sites, dis :'], dire: '«\u00a0Change mes sites : garde seulement Leboncoin et PAP.\u00a0»' }],
   ['e13', 'Je veux arrêter les passages du matin', { a: ['Dans la conversation où tu les as programmés, écris :'], dire: '«\u00a0Arrête la recherche de chaque matin.\u00a0»', b: ['Ton tableau et tes annonces restent en place.'] }]
 ] }, { titre: 'Tes visites', items: [
@@ -351,6 +351,11 @@ function messageAnnonceur(s, a, id) {
     h('div', {}, bouton('plein', t(s.copied === id ? 'Copié' : 'Copier le message'), () => a.copier(id, texte), { 'aria-live': 'polite' }))
   ];
 }
+// Le lien enregistré avec une version précédente de la page.
+const monLien = (s, a, id) => [
+  h('pre', { tabindex: 0, 'aria-label': t('Lien de ton tableau') }, s.link),
+  h('div', {}, bouton('plein', t(s.copied === id ? 'Copié' : 'Copier le lien'), () => a.copier(id, s.link), { 'aria-live': 'polite' }))
+];
 const aCocher = (s, a) => [
   h('div', { class: 'cadre' }, COCHES.map((x) => case_(s.coches.includes(x), () => a.cocher(x), t(x), ''))),
   s.coches.length > 0 && bouton('contour', t('Tout décocher'), a.decocher)
@@ -368,6 +373,7 @@ function element(s, a, [id, titre, o]) {
       o.sites && choixSites(s, a),
       p && p.ask && reponse(s, a, 'x-' + id, FN.cleExtra(o.p), p.ask, p.ex),
       p && texteACopier(s, a, id, o.p),
+      o.lien && s.link && monLien(s, a, id),
       o.message && messageAnnonceur(s, a, id),
       o.coches && aCocher(s, a),
       (o.points || []).map(([nom, l]) => h('div', { class: 'pile8' }, nom && h('strong', {}, t(nom)), h('ul', { class: 'points' }, l.map((x) => h('li', {}, t(x)))))),
